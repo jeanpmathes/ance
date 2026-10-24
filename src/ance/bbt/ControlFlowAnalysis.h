@@ -1,38 +1,47 @@
 #ifndef ANCE_BBT_CONTROL_FLOW_ANALYSIS_H
 #define ANCE_BBT_CONTROL_FLOW_ANALYSIS_H
 
-#include <functional>
-
 #include "ance/core/Occurrence.h"
 #include "ance/utility/Containers.h"
 #include "ance/utility/Owners.h"
 
 namespace ance::bbt
 {
+    template<typename Result>
+    class DirectVisitor;
+
     struct BasicBlock;
     struct Flow;
-    struct Statement;
 
-    /// Analyzes occurrence counts across paths of a control flow.
-    class ControlFlowAnalysis
+    /// Analyzes occurrence counts across paths of a control flow using a visitor counter.
+    core::Occurrence analyzeControlFlow(
+        utility::List<utility::Owned<BasicBlock>> const& blocks,
+        BasicBlock const&                                entry,
+        DirectVisitor<size_t>&                           counter
+    );
+
+    /// Analyzes occurrence counts across paths of a control flow using a visitor counter.
+    core::Occurrence analyzeControlFlow(Flow const& flow, DirectVisitor<size_t>& counter);
+
+    /// Analyzes occurrence counts across paths of a control flow using a visitor counter.
+    template<typename Counter = DirectVisitor<size_t>>
+    core::Occurrence analyzeControlFlow(
+        utility::List<utility::Owned<BasicBlock>> const& blocks,
+        BasicBlock const&                                entry,
+        Counter                                          counter = Counter {}
+    )
     {
-      public:
-        using CounterFunction = std::function<size_t(Statement const&)>;
+        DirectVisitor<size_t>& visitor = counter;
+        return analyzeControlFlow(blocks, entry, visitor);
+    }
 
-        explicit ControlFlowAnalysis(CounterFunction counter);
-
-        /// The occurrence of the counts of the counter on all (ending) paths.
-        [[nodiscard]] core::Occurrence analyze(
-            utility::List<utility::Owned<BasicBlock>> const& blocks,
-            BasicBlock const&                                entry
-        ) const;
-
-        /// The occurrence of the counts of the counter on all (ending) paths.
-        [[nodiscard]] core::Occurrence analyze(Flow const& flow) const;
-
-      private:
-        CounterFunction counter_;
-    };
+    /// Analyzes occurrence counts across paths of a control flow using a visitor counter.
+    template<typename Counter = DirectVisitor<size_t>>
+    core::Occurrence analyzeControlFlow(Flow const& flow, Counter counter = Counter {})
+    {
+        DirectVisitor<size_t>& visitor = counter;
+        return analyzeControlFlow(flow, visitor);
+    }
 }
 
 #endif

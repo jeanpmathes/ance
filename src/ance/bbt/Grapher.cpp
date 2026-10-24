@@ -11,10 +11,10 @@
 
 struct ance::bbt::Grapher::Implementation
 {
-    class BBT final : public Visitor<>, core::Grapher
+    class BBT final : public DirectVisitor<>, core::Grapher
     {
       public:
-        using Visitor::visit;
+        using DirectVisitor::visit;
 
         explicit BBT(std::ostream& out) : Grapher(out) {}
         ~BBT() override = default;
@@ -88,8 +88,6 @@ struct ance::bbt::Grapher::Implementation
             visit(*block.link);
         }
 
-        void visit(ErrorLink const&) override {}
-
         void visit(Return const&) override
         {
             // Nothing to link.
@@ -123,55 +121,10 @@ struct ance::bbt::Grapher::Implementation
             }
         }
 
-        void visit(ErrorStatement const&) override {}
-
-        void visit(Pass const&) override {}
-
-        void visit(Assert const&) override {}
-
-        void visit(Store const&) override {}
-
-        void visit(Access const&) override {}
-
-        void visit(Temporary const&) override {}
-
-        void visit(Dereference const&) override {}
-
-        void visit(Intrinsic const&) override {}
-
-        void visit(Call const&) override {}
-
-        void visit(Subscript const&) override {}
-
         void visit(FunctionConstructor const& function_constructor) override
         {
             nested_flows_to_graph_.push(function_constructor.body.get());
         }
-
-        void visit(Constant const&) override {}
-
-        void visit(Default const&) override {}
-
-        void visit(CurrentScope const&) override {}
-
-        void visit(GetUnaryOperatorFunctionIdentifier const&) override {}
-
-        void visit(GetBinaryOperatorFunctionIdentifier const&) override {}
-
-        void visit(TypeOf const&) override {}
-
-        void visit(ArrayTypeConstructor const&) override {}
-
-        void visit(ArrayConstructor const&) override {}
-
-        void visit(OrderedScopeEnter const&) override {}
-
-        void visit(OrderedScopeExit const&) override {}
-
-        void visit(SetReturnValue const&) override {}
-
-        void visit(SwitchCase const&) override {}
-        void visit(Parameter const&) override {}
 
         void begin()
         {

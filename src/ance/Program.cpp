@@ -137,12 +137,6 @@ namespace ance
 
             return exit_code;
 
-            // todo: add two auto-generated subclasses of the visitor:
-            // todo: one where all methods have a default implementation that returns just a provided default value (in ctor, there is only one generic return type) -> but void should be supported
-            // todo: one where all methods by default traverse the children and use an aggregation function to combine return values -> but void should be supported
-
-            // todo: refactor all visitor inheritors so that they use that the return values can be set in template
-
             // todo: use code gen to improve tracing by automatically writing the trace, also creating an exit trace if needed (e.g. by allowing to easily access the destination of statements)
 
             // todo: use code gen give each some a clone method (clone would need to handle refs, so not everything would be cloneable) that can clone them, use this to refactor Function - it currently keeps a const& to the body, but now function ctor could clone instead so the class can be streamlined

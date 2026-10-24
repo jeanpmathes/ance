@@ -6,10 +6,10 @@
 
 struct ance::cet::Grapher::Implementation
 {
-    class CET final : public Visitor<>, core::Grapher
+    class CET final : public DirectVisitor<>, core::Grapher
     {
       public:
-        using Visitor::visit;
+        using DirectVisitor::visit;
 
         explicit CET(std::ostream& out) : Grapher(out) {}
         ~CET() override = default;

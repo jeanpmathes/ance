@@ -109,16 +109,12 @@ namespace
         std::vector<ance::bbt::BasicBlock const*> successors = {};
     };
 
-    class AnalyzingVisitor final : public ance::bbt::Visitor<>
+    class AnalyzingVisitor final : public ance::bbt::DirectVisitor<>
     {
       public:
-        using Visitor::visit;
+        using DirectVisitor::visit;
 
-        explicit AnalyzingVisitor(
-            ance::bbt::ControlFlowAnalysis::CounterFunction const& counter
-        )
-            : counter_(counter)
-        {}
+        explicit AnalyzingVisitor(DirectVisitor<size_t>& counter) : counter_(counter) {}
 
         BBData getData(ance::bbt::BasicBlock const& basic_block)
         {
@@ -131,7 +127,7 @@ namespace
         {
             for (auto const& statement : basic_block.statements)
             {
-                data_.count = data_.count + counter_(*statement);
+                data_.count = data_.count + counter_.visit(*statement);
             }
 
             visit(*basic_block.link);
@@ -161,51 +157,19 @@ namespace
             }
         }
 
-        void visit(ance::bbt::Flows const&) override {}
-        void visit(ance::bbt::UnorderedScope const&) override {}
-        void visit(ance::bbt::Flow const&) override {}
-        void visit(ance::bbt::ErrorLink const&) override {}
-        void visit(ance::bbt::ErrorStatement const&) override {}
-        void visit(ance::bbt::Pass const&) override {}
-        void visit(ance::bbt::Assert const&) override {}
-        void visit(ance::bbt::Store const&) override {}
-        void visit(ance::bbt::Access const&) override {}
-        void visit(ance::bbt::Temporary const&) override {}
-        void visit(ance::bbt::Dereference const&) override {}
-        void visit(ance::bbt::Intrinsic const&) override {}
-        void visit(ance::bbt::Call const&) override {}
-        void visit(ance::bbt::Subscript const&) override {}
-        void visit(ance::bbt::FunctionConstructor const&) override {}
-        void visit(ance::bbt::Constant const&) override {}
-        void visit(ance::bbt::Default const&) override {}
-        void visit(ance::bbt::CurrentScope const&) override {}
-        void visit(ance::bbt::GetUnaryOperatorFunctionIdentifier const&) override {}
-        void visit(ance::bbt::GetBinaryOperatorFunctionIdentifier const&) override {}
-        void visit(ance::bbt::TypeOf const&) override {}
-        void visit(ance::bbt::ArrayTypeConstructor const&) override {}
-        void visit(ance::bbt::ArrayConstructor const&) override {}
-        void visit(ance::bbt::OrderedScopeEnter const&) override {}
-        void visit(ance::bbt::OrderedScopeExit const&) override {}
-        void visit(ance::bbt::SetReturnValue const&) override {}
-        void visit(ance::bbt::SwitchCase const&) override {}
-        void visit(ance::bbt::Parameter const&) override {}
-
       private:
-        ance::bbt::ControlFlowAnalysis::CounterFunction const& counter_;
-        BBData                                                 data_;
+        DirectVisitor<size_t>& counter_;
+        BBData                 data_;
     };
 }
 
-ance::bbt::ControlFlowAnalysis::ControlFlowAnalysis(CounterFunction counter)
-    : counter_(std::move(counter))
-{}
-
-ance::core::Occurrence ance::bbt::ControlFlowAnalysis::analyze(
+ance::core::Occurrence ance::bbt::analyzeControlFlow(
     utility::List<utility::Owned<BasicBlock>> const& blocks,
-    BasicBlock const&                                entry
-) const
+    BasicBlock const&                                entry,
+    DirectVisitor<size_t>&                           counter
+)
 {
-    AnalyzingVisitor visitor(counter_);
+    AnalyzingVisitor visitor(counter);
 
     std::unordered_map<BasicBlock const*, BBData> block_data;
     block_data.reserve(blocks.size());
@@ -267,7 +231,10 @@ ance::core::Occurrence ance::bbt::ControlFlowAnalysis::analyze(
     return end_range.occurrence();
 }
 
-ance::core::Occurrence ance::bbt::ControlFlowAnalysis::analyze(Flow const& flow) const
+ance::core::Occurrence ance::bbt::analyzeControlFlow(
+    Flow const&            flow,
+    DirectVisitor<size_t>& counter
+)
 {
-    return analyze(flow.blocks, flow.entry);
+    return analyzeControlFlow(flow.blocks, flow.entry, counter);
 }

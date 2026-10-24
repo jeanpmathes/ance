@@ -429,6 +429,11 @@ namespace
         stream << "    class Visitor\n";
         stream << "    {\n";
         stream << "      public:\n";
+        stream << "        Visitor() = default;\n";
+        stream << "        Visitor(Visitor const&) = default;\n";
+        stream << "        Visitor(Visitor&&) = default;\n";
+        stream << "        Visitor& operator=(Visitor const&) = default;\n";
+        stream << "        Visitor& operator=(Visitor&&) = default;\n";
         stream << "        virtual ~Visitor() = default;\n";
 
         emitVisitorCategoryPureVirtuals(stream, model);
