@@ -137,7 +137,7 @@ namespace ance
 
             return exit_code;
 
-            // todo: use code gen to improve tracing by automatically writing the trace, also creating an exit trace if needed (e.g. by allowing to easily access the destination of statements)
+            // todo: use code gen to improve tracing by automatically writing the trace, also creating an exit trace (with destination value) if needed (e.g. by allowing to easily access the destination of statements)
 
             // todo: use code gen give each some a clone method (clone would need to handle refs, so not everything would be cloneable) that can clone them, use this to refactor Function - it currently keeps a const& to the body, but now function ctor could clone instead so the class can be streamlined
             // todo: also implement function in such a way that it can be used as a key in a dictionary, should be immutable and support hashing / ordering / whatever
