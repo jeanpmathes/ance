@@ -1,6 +1,7 @@
-#include "SourceTest.h"
-
 #include <catch2/catch_test_macros.hpp>
+
+#include "SourceTest.h"
+#include "ance/cet/Diagnostics.h"
 
 namespace ance
 {
@@ -43,16 +44,22 @@ namespace ance
 
                 .expected_compilation = test::Compilation::SUCCESS,
                 .expected_output      = {
-                    {.level    = core::Reporter::Level::INFO,
-                          .content  = "A",
-                          .location = {}},
-                    {.level    = core::Reporter::Level::INFO,
-                          .content  = "A",
-                          .location = {}},
-                    {.level    = core::Reporter::Level::INFO,
-                          .content  = "A",
-                          .location = {}},
-                    {.level = core::Reporter::Level::INFO, .content = "A", .location = {}}
+                    {.level      = core::DiagnosticLevel::INFO,
+                          .diagnostic = cet::diagnostics::Log,
+                          .parameters = test::parameters(std::string {"A"}),
+                          .location   = {}},
+                    {.level      = core::DiagnosticLevel::INFO,
+                          .diagnostic = cet::diagnostics::Log,
+                          .parameters = test::parameters(std::string {"A"}),
+                          .location   = {}},
+                    {.level      = core::DiagnosticLevel::INFO,
+                          .diagnostic = cet::diagnostics::Log,
+                          .parameters = test::parameters(std::string {"A"}),
+                          .location   = {}},
+                    {.level      = core::DiagnosticLevel::INFO,
+                          .diagnostic = cet::diagnostics::Log,
+                          .parameters = test::parameters(std::string {"A"}),
+                          .location   = {}}
                 }
             }
         );
@@ -88,28 +95,38 @@ namespace ance
 
                 .expected_compilation = test::Compilation::SUCCESS,
                 .expected_output      = {
-                    {.level    = core::Reporter::Level::INFO,
-                          .content  = "A",
-                          .location = {}},
-                    {.level    = core::Reporter::Level::INFO,
-                          .content  = "1",
-                          .location = {}},
-                    {.level    = core::Reporter::Level::INFO,
-                          .content  = "A",
-                          .location = {}},
-                    {.level    = core::Reporter::Level::INFO,
-                          .content  = "2",
-                          .location = {}},
-                    {.level    = core::Reporter::Level::INFO,
-                          .content  = "A",
-                          .location = {}},
-                    {.level    = core::Reporter::Level::INFO,
-                          .content  = "3",
-                          .location = {}},
-                    {.level    = core::Reporter::Level::INFO,
-                          .content  = "A",
-                          .location = {}},
-                    {.level = core::Reporter::Level::INFO, .content = "4", .location = {}}
+                    {.level      = core::DiagnosticLevel::INFO,
+                          .diagnostic = cet::diagnostics::Log,
+                          .parameters = test::parameters(std::string {"A"}),
+                          .location   = {}},
+                    {.level      = core::DiagnosticLevel::INFO,
+                          .diagnostic = cet::diagnostics::Log,
+                          .parameters = test::parameters(std::string {"1"}),
+                          .location   = {}},
+                    {.level      = core::DiagnosticLevel::INFO,
+                          .diagnostic = cet::diagnostics::Log,
+                          .parameters = test::parameters(std::string {"A"}),
+                          .location   = {}},
+                    {.level      = core::DiagnosticLevel::INFO,
+                          .diagnostic = cet::diagnostics::Log,
+                          .parameters = test::parameters(std::string {"2"}),
+                          .location   = {}},
+                    {.level      = core::DiagnosticLevel::INFO,
+                          .diagnostic = cet::diagnostics::Log,
+                          .parameters = test::parameters(std::string {"A"}),
+                          .location   = {}},
+                    {.level      = core::DiagnosticLevel::INFO,
+                          .diagnostic = cet::diagnostics::Log,
+                          .parameters = test::parameters(std::string {"3"}),
+                          .location   = {}},
+                    {.level      = core::DiagnosticLevel::INFO,
+                          .diagnostic = cet::diagnostics::Log,
+                          .parameters = test::parameters(std::string {"A"}),
+                          .location   = {}},
+                    {.level      = core::DiagnosticLevel::INFO,
+                          .diagnostic = cet::diagnostics::Log,
+                          .parameters = test::parameters(std::string {"4"}),
+                          .location   = {}}
                 }
             }
         );
@@ -136,13 +153,18 @@ namespace ance
 
                 .expected_compilation = test::Compilation::SUCCESS,
                 .expected_output      = {
-                    {.level    = core::Reporter::Level::INFO,
-                          .content  = "A",
-                          .location = {}},
-                    {.level    = core::Reporter::Level::INFO,
-                          .content  = "A",
-                          .location = {}},
-                    {.level = core::Reporter::Level::INFO, .content = "A", .location = {}}
+                    {.level      = core::DiagnosticLevel::INFO,
+                          .diagnostic = cet::diagnostics::Log,
+                          .parameters = test::parameters(std::string {"A"}),
+                          .location   = {}},
+                    {.level      = core::DiagnosticLevel::INFO,
+                          .diagnostic = cet::diagnostics::Log,
+                          .parameters = test::parameters(std::string {"A"}),
+                          .location   = {}},
+                    {.level      = core::DiagnosticLevel::INFO,
+                          .diagnostic = cet::diagnostics::Log,
+                          .parameters = test::parameters(std::string {"A"}),
+                          .location   = {}}
                 }
             }
         );
@@ -160,8 +182,10 @@ namespace ance
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::ERROR,
-                          .content = "Operator 'not' is not defined for type 'Size'",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::UndefinedUnaryOperator,
+                          .parameters =
+                              test::parameters(std::string {"not"}, std::string {"'Size'"}),
                           .location =
                               test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 11)}
                 }

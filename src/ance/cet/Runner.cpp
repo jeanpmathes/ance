@@ -1,8 +1,5 @@
 #include "Runner.h"
 
-#include "Temporary.h"
-#include "Variable.h"
-
 #include <algorithm>
 #include <expected>
 #include <filesystem>
@@ -18,30 +15,27 @@
 #include <utility>
 #include <vector>
 
+#include "Diagnostics.h"
+#include "Grapher.h"
+#include "IntrinsicsRunner.h"
+#include "Printer.h"
+#include "Scope.h"
+#include "Temporary.h"
+#include "ValueExtensions.h"
+#include "Variable.h"
 #include "ance/bbt/Function.h"
 #include "ance/bbt/IntrinsicSignature.h"
 #include "ance/bbt/Node.h"
 #include "ance/bbt/Segmenter.h"
 #include "ance/bbt/Type.h"
-
-#include "ance/cet/Grapher.h"
-#include "ance/cet/IntrinsicsRunner.h"
 #include "ance/cet/Node.h"
-#include "ance/cet/Printer.h"
-#include "ance/cet/Scope.h"
-#include "ance/cet/ValueExtensions.h"
-
-namespace
-{
-    auto prefix = "runner";
-}
 
 struct ance::cet::Runner::Implementation
 {
     class BBT final : public bbt::Visitor<>
     {
       public:
-        using bbt::Visitor<>::visit;
+        using Visitor::visit;
 
         enum class ExecutionResult
         {
@@ -213,7 +207,7 @@ struct ance::cet::Runner::Implementation
             Scope* scope
         )
         {
-            reporter_.trace(prefix, core::Location::nowhere())
+            reporter_.trace(diagnostics::RunnerScheduleFlow, core::Location::nowhere())
                 << "schedule flow {id=" << flow.id() << "}";
 
             scope = scope != nullptr ? scope : &project_scope_;
@@ -263,8 +257,12 @@ struct ance::cet::Runner::Implementation
                 {
                     auto const& [identifier, reason] = blocker.value();
 
-                    auto msg = reporter_.error(identifier.location());
-                    msg << "Cannot resolve name " << identifier;
+                    auto message = reporter_.error(
+                        diagnostics::UnresolvedName,
+                        identifier.location()
+                    );
+
+                    message << "Use of undefined and unresolvable name " << identifier;
 
                     if (std::holds_alternative<FindResult::Erased>(reason))
                     {
@@ -273,13 +271,13 @@ struct ance::cet::Runner::Implementation
 
                         if (hides_outer_declaration)
                         {
-                            msg << core::Reporter::Annotation(declaration_location)
-                                << "Declaration blocks access to " << identifier
-                                << " in outer scopes, even after erase";
+                            message << core::Reporter::Annotation(declaration_location)
+                                    << "Declaration blocks access to " << identifier
+                                    << " in outer scopes, even after erase";
                         }
 
-                        msg << core::Reporter::Annotation(erase_location) << identifier
-                            << " was erased here";
+                        message << core::Reporter::Annotation(erase_location)
+                                << identifier << " was erased here";
                     }
                 }
             }
@@ -299,7 +297,7 @@ struct ance::cet::Runner::Implementation
 
             run_point->enter();
 
-            reporter_.trace(prefix, core::Location::nowhere())
+            reporter_.trace(diagnostics::RunnerRunPointEnter, core::Location::nowhere())
                 << "execute run point enter {block="
                 << (state_.next != nullptr ? std::to_string(state_.next->id) : "null")
                 << ", statement_index=" << state_.current_statement_index << "}";
@@ -321,7 +319,7 @@ struct ance::cet::Runner::Implementation
             utility::Shared<bbt::Value const> return_value =
                 state_.return_value.valueOr(bbt::Unit::make(type_context_));
 
-            reporter_.trace(prefix, core::Location::nowhere())
+            reporter_.trace(diagnostics::RunnerRunPointExit, core::Location::nowhere())
                 << "execute run point exit {result=" << result
                 << ", return_value=" << return_value->toString()
                 << ", return_type=" << return_value->type()->name() << "}";
@@ -356,9 +354,9 @@ struct ance::cet::Runner::Implementation
 
             if (actual_dereferenced != expected)
             {
-                reporter_.error(location)
-                    << "Expected type " << expected.annotated() << " but got "
-                    << actual_dereferenced.annotated();
+                reporter_.error(diagnostics::UnexpectedType, location)
+                    << "Value of type " << actual_dereferenced.annotated() << " where "
+                    << expected.annotated() << " is required";
                 ok = false;
             }
 
@@ -381,7 +379,7 @@ struct ance::cet::Runner::Implementation
             {
                 if (argument_count < arity)
                 {
-                    reporter_.error(location)
+                    reporter_.error(diagnostics::TooFewArguments, location)
                         << "Call to " << signature.annotated()
                         << " with too few arguments: expected at least " << arity
                         << " but got " << argument_count;
@@ -401,7 +399,7 @@ struct ance::cet::Runner::Implementation
             {
                 if (arity != argument_count)
                 {
-                    reporter_.error(location)
+                    reporter_.error(diagnostics::WrongArgumentCount, location)
                         << "Call to " << signature.annotated()
                         << " with wrong number of arguments: expected " << arity
                         << " but got " << argument_count;
@@ -518,38 +516,54 @@ struct ance::cet::Runner::Implementation
             }
 
             {
-                auto msg = reporter_.error(location);
-                msg << "Could not find common type for types ";
+                auto message = reporter_.error(diagnostics::NoCommonType, location);
+
+                message << "Types ";
 
                 for (size_t const index :
                      std::views::iota(size_t {0}, unique_types.size()))
                 {
-                    if (index == unique_types.size() - 1) msg << " and ";
-                    else if (index > 0) msg << ", ";
-                    msg << unique_types[index]->annotated();
+                    if (index == unique_types.size() - 1) message << " and ";
+                    else if (index > 0) message << ", ";
+                    message << unique_types[index]->annotated();
                 }
+                message << " have no common type";
             }
 
             return false;
         }
 
+        /// A snapshot of a temporary's ID, value text and type for trace output.
         struct TemporaryOutput
         {
-            BBT*                  bbt;
-            bbt::Temporary const& temporary;
+            static constexpr bool diagnostic_parameter = true;
 
-            friend std::ostream& operator<<(std::ostream& os, TemporaryOutput const& self)
+            std::string      id;
+            std::string      value;
+            core::Identifier type;
+
+            friend std::ostream& operator<<(
+                std::ostream&          out,
+                TemporaryOutput const& self
+            )
             {
-                utility::Shared<bbt::Value const> value =
-                    self.bbt->scope().getTemporary(self.temporary).read();
-                return os << self.temporary.id() << "={value=" << value->toString()
-                          << ", type=" << value->type()->name() << "}";
+                return out << self.id << "={value=" << self.value
+                           << ", type=" << self.type << "}";
             }
         };
 
         TemporaryOutput temp(bbt::Temporary const& temporary)
         {
-            return TemporaryOutput {.bbt = this, .temporary = temporary};
+            if (!reporter_.isTraceEnabled())
+                return {.id = {}, .value = {}, .type = core::Identifier::empty()};
+
+            auto const value = scope().getTemporary(temporary).read();
+
+            return {
+                .id    = temporary.id(),
+                .value = value->toString(),
+                .type  = value->type()->name()
+            };
         }
 
         // ReSharper disable once CppMemberFunctionMayBeConst
@@ -558,11 +572,14 @@ struct ance::cet::Runner::Implementation
             bbt::Link const&       link
         )
         {
-            auto msg = reporter_.trace(prefix, core::Location::nowhere());
-            msg << "visit link " << link_name << " " << link.location << " {block="
-                << (state_.next != nullptr ? std::to_string(state_.next->id) : "null")
-                << "}";
-            return msg;
+            auto message =
+                reporter_.trace(diagnostics::RunLink, core::Location::nowhere());
+
+            message << "visit link " << link_name << " " << link.location << " {block="
+                    << (state_.next != nullptr ? std::to_string(state_.next->id) : "null")
+                    << "}";
+
+            return message;
         }
 
         // ReSharper disable once CppMemberFunctionMayBeConst
@@ -571,24 +588,28 @@ struct ance::cet::Runner::Implementation
             bbt::Statement const&  statement
         )
         {
-            auto msg = reporter_.trace(prefix, core::Location::nowhere());
-            msg << "visit statement " << statement_name << " " << statement.location
-                << " {block="
-                << (state_.next != nullptr ? std::to_string(state_.next->id) : "null")
-                << ", statement_index=" << state_.current_statement_index << "}";
-            return msg;
+            auto message =
+                reporter_.trace(diagnostics::RunStatement, core::Location::nowhere());
+
+            message << "visit statement " << statement_name << " " << statement.location
+                    << " {block="
+                    << (state_.next != nullptr ? std::to_string(state_.next->id) : "null")
+                    << ", statement_index=" << state_.current_statement_index << "}";
+
+            return message;
         }
 
         void abort()
         {
-            reporter_.trace(prefix, core::Location::nowhere()) << "abort execution";
+            reporter_.trace(diagnostics::RunnerAbort, core::Location::nowhere())
+                << "abort execution";
 
             state_.execution_result = ExecutionResult::Error;
         }
 
         void block(PendingResolution const& blocker)
         {
-            reporter_.trace(prefix, core::Location::nowhere())
+            reporter_.trace(diagnostics::RunnerBlock, core::Location::nowhere())
                 << "block execution pending on " << blocker.identifier;
 
             state_.execution_result = ExecutionResult::Pending;
@@ -598,7 +619,8 @@ struct ance::cet::Runner::Implementation
 
         void yield()
         {
-            reporter_.trace(prefix, core::Location::nowhere()) << "yield";
+            reporter_.trace(diagnostics::RunnerYield, core::Location::nowhere())
+                << "yield";
 
             state_.execution_result = ExecutionResult::Yield;
         }
@@ -654,7 +676,8 @@ struct ance::cet::Runner::Implementation
         {
             trace("ErrorLink", error_link);
 
-            reporter_.error(error_link.location) << "Cannot execute this link";
+            reporter_.error(diagnostics::CannotRunLink, error_link.location)
+                << "Cannot execute this link";
 
             abort();
         }
@@ -759,7 +782,7 @@ struct ance::cet::Runner::Implementation
                 // todo: should actually depend on the number of states of type, e.g. for bool two patterns with no default would be fine
                 // todo: that should also bring back the countability and abstract and all the other extra checks of old match, but better
 
-                reporter_.error(switch_link.location)
+                reporter_.error(diagnostics::IncompleteMatch, switch_link.location)
                     << "Match does not cover all possible states of type "
                     << condition_type->annotated();
 
@@ -772,10 +795,13 @@ struct ance::cet::Runner::Implementation
                 for (auto const& unreachable_case :
                      switch_link.cases | std::views::drop(case_patterns.size() + 1))
                 {
-                    reporter_.warning(unreachable_case->pattern_location)
-                        << "Pattern not reachable"
-                        << core::Reporter::Annotation(default_pattern_location.value())
-                        << "Covered by preceding default pattern";
+                    reporter_.warning(
+                        diagnostics::UnreachablePattern,
+                        unreachable_case->pattern_location
+                    ) << "Unreachable pattern"
+                      << core::Reporter::Label() << "this pattern is already covered"
+                      << core::Reporter::Annotation(default_pattern_location.value())
+                      << "Covered by preceding default pattern";
                 }
             }
 
@@ -790,12 +816,15 @@ struct ance::cet::Runner::Implementation
 
                     if (other_pattern->equals(*current_pattern))
                     {
-                        reporter_.warning(switch_link.cases[index]->pattern_location)
-                            << "Pattern not reachable"
-                            << core::Reporter::Annotation(
-                                   switch_link.cases[other_index]->pattern_location
-                               )
-                            << "Covered by preceding pattern";
+                        reporter_.warning(
+                            diagnostics::UnreachablePattern,
+                            switch_link.cases[index]->pattern_location
+                        ) << "Unreachable pattern"
+                          << core::Reporter::Label() << "this pattern is already covered"
+                          << core::Reporter::Annotation(
+                                 switch_link.cases[other_index]->pattern_location
+                             )
+                          << "Covered by preceding pattern";
 
                         break;
                     }
@@ -839,7 +868,8 @@ struct ance::cet::Runner::Implementation
         {
             trace("ErrorStatement", error_statement);
 
-            reporter_.error(error_statement.location) << "Cannot execute this statement";
+            reporter_.error(diagnostics::CannotRunStatement, error_statement.location)
+                << "Cannot execute this statement";
 
             abort();
         }
@@ -874,7 +904,8 @@ struct ance::cet::Runner::Implementation
 
             if (!deReference<bbt::Bool>(condition).value())
             {
-                reporter_.error(assert_statement.location) << "Assertion failed";
+                reporter_.error(diagnostics::AssertionFailed, assert_statement.location)
+                    << "Assertion failed";
                 abort();
             }
         }
@@ -892,8 +923,8 @@ struct ance::cet::Runner::Implementation
             if (!target->type()->isReference()
                 || !target->type()->variability().isVariable())
             {
-                reporter_.error(store.target.location)
-                    << "Can only store to variable reference values";
+                reporter_.error(diagnostics::StoreToNonVariable, store.target.location)
+                    << "Store to a value that is not a variable reference";
                 abort();
                 return;
             }
@@ -1171,8 +1202,11 @@ struct ance::cet::Runner::Implementation
                 indexed_reference->type()->getConstructingType(0);
             if (!indexed_type->isSubscriptDefined())
             {
-                reporter_.error(subscript.indexed.location)
-                    << "Cannot subscript value of type " << indexed_type->annotated();
+                reporter_.error(
+                    diagnostics::TypeNotSubscriptable,
+                    subscript.indexed.location
+                ) << "Subscript on a non-subscriptable value of type "
+                  << indexed_type->annotated();
                 abort();
                 return;
             }
@@ -1181,8 +1215,11 @@ struct ance::cet::Runner::Implementation
 
             if (!indexed_type->isSubscriptInBounds(index))
             {
-                reporter_.error(subscript.index.location)
-                    << "Subscript index " << index << " is out of bounds";
+                reporter_.error(
+                    diagnostics::SubscriptOutOfBounds,
+                    subscript.index.location
+                ) << "Subscript index "
+                  << index << " is out of bounds";
                 abort();
                 return;
             }
@@ -1241,11 +1278,15 @@ struct ance::cet::Runner::Implementation
                 );
                 if (!inserted)
                 {
-                    reporter_.warning(parameter->identifier.location())
-                        << "Parameter " << parameter->identifier
-                        << " hides earlier parameter"
-                        << core::Reporter::Annotation(previous->second)
-                        << "Hidden parameter " << parameter->identifier;
+                    reporter_.warning(
+                        diagnostics::ParameterHidesParameter,
+                        parameter->identifier.location()
+                    ) << "Parameter "
+                      << parameter->identifier << " hides earlier parameter"
+                      << core::Reporter::Label()
+                      << "this parameter hides the earlier parameter"
+                      << core::Reporter::Annotation(previous->second)
+                      << "Hidden parameter " << parameter->identifier;
                 }
 
                 parameters.emplace_back(
@@ -1277,8 +1318,10 @@ struct ance::cet::Runner::Implementation
                 && !function_constructor.body->explicit_return_value_occurrence
                         .isAtLeastOnce())
             {
-                reporter_.error(function_constructor.body->location)
-                    << "Not all paths return a value";
+                reporter_.error(
+                    diagnostics::MissingReturnValue,
+                    function_constructor.body->location
+                ) << "Not all paths return a value";
                 abort();
                 return;
             }
@@ -1362,8 +1405,9 @@ struct ance::cet::Runner::Implementation
                     );
                 }
 
-                reporter_.error(default_value.type.location)
-                    << "Cannot create default value for type " << type->annotated();
+                reporter_.error(diagnostics::NoDefaultValue, default_value.type.location)
+                    << "Default initialization of type " << type->annotated()
+                    << ", which has no default value";
                 abort();
 
                 return std::nullopt;
@@ -1413,10 +1457,12 @@ struct ance::cet::Runner::Implementation
 
             if (!operator_function_identifier.hasValue())
             {
-                reporter_.error(get_unary_operator_function_identifier.location)
-                    << "Operator '"
-                    << get_unary_operator_function_identifier.op.toString()
-                    << "' is not defined for type " << type->annotated();
+                reporter_.error(
+                    diagnostics::UndefinedUnaryOperator,
+                    get_unary_operator_function_identifier.location
+                ) << "Operator '"
+                  << get_unary_operator_function_identifier.op.toString()
+                  << "' is not defined for type " << type->annotated();
                 abort();
                 return;
             }
@@ -1466,11 +1512,13 @@ struct ance::cet::Runner::Implementation
 
             if (!operator_function_identifier.hasValue())
             {
-                reporter_.error(get_binary_operator_function_identifier.location)
-                    << "Operator '"
-                    << get_binary_operator_function_identifier.op.toString()
-                    << "' is not defined for types " << left_type->annotated() << " and "
-                    << right_type->annotated();
+                reporter_.error(
+                    diagnostics::UndefinedBinaryOperator,
+                    get_binary_operator_function_identifier.location
+                ) << "Operator '"
+                  << get_binary_operator_function_identifier.op.toString()
+                  << "' is not defined for types " << left_type->annotated() << " and "
+                  << right_type->annotated();
                 abort();
                 return;
             }
@@ -1591,8 +1639,10 @@ struct ance::cet::Runner::Implementation
             {
                 // todo: once type inference exists, '[]' should be allowed
 
-                reporter_.error(array_constructor.location)
-                    << "Cannot infer element type of empty array constructor";
+                reporter_.error(
+                    diagnostics::UntypedEmptyArray,
+                    array_constructor.location
+                ) << "Empty array constructor without an element type";
                 abort();
                 return;
             }
@@ -1858,7 +1908,8 @@ struct ance::cet::Runner::Implementation
 
     bool run(BBT& bbt)
     {
-        reporter_.trace(prefix, core::Location::project()) << "enter run";
+        reporter_.trace(diagnostics::RunnerRunEnter, core::Location::project())
+            << "enter run";
 
         while (bbt.hasExecutableRunPoints())
         {
@@ -1905,8 +1956,10 @@ struct ance::cet::Runner::Implementation
 
                 if (result == BBT::ExecutionResult::Error)
                 {
-                    reporter_.trace(prefix, core::Location::project())
-                        << "exit run {status=error}";
+                    reporter_.trace(
+                        diagnostics::RunnerRunExitError,
+                        core::Location::project()
+                    ) << "exit run {status=error}";
 
                     return false;
                 }
@@ -1916,14 +1969,16 @@ struct ance::cet::Runner::Implementation
             {
                 bbt.reportBlockers();
 
-                reporter_.trace(prefix, core::Location::project())
-                    << "exit run {status=blocked}";
+                reporter_.trace(
+                    diagnostics::RunnerRunExitBlocked,
+                    core::Location::project()
+                ) << "exit run {status=blocked}";
 
                 return false;
             }
         }
 
-        reporter_.trace(prefix, core::Location::project())
+        reporter_.trace(diagnostics::RunnerRunExitComplete, core::Location::project())
             << "exit run {status=complete}";
 
         return true;
@@ -1933,16 +1988,18 @@ struct ance::cet::Runner::Implementation
         std::filesystem::path const& file
     )
     {
-        reporter_.trace(prefix, core::Location::nowhere())
+        reporter_.trace(diagnostics::RunnerProjectEnter, core::Location::nowhere())
             << "run project file enter {file='" << file.string() << "'}";
 
         utility::Optional<utility::Owned<bbt::Flow>> flow =
             segmenter_.segmentOrderedFile(file);
         if (!flow.hasValue())
         {
-            reporter_.trace(prefix, core::Location::nowhere())
-                << "run project file exit {file='" << file.string()
-                << "', status=no-segment}";
+            reporter_.trace(
+                diagnostics::RunnerProjectExitNoSegment,
+                core::Location::nowhere()
+            ) << "run project file exit {file='"
+              << file.string() << "', status=no-segment}";
 
             return std::nullopt;
         }
@@ -1953,9 +2010,11 @@ struct ance::cet::Runner::Implementation
 
         if (!ok)
         {
-            reporter_.trace(prefix, core::Location::nowhere())
-                << "run project file exit {file='" << file.string()
-                << "', status=fail-run}";
+            reporter_.trace(
+                diagnostics::RunnerProjectExitFailRun,
+                core::Location::nowhere()
+            ) << "run project file exit {file='"
+              << file.string() << "', status=fail-run}";
 
             return std::nullopt;
         }
@@ -1967,9 +2026,11 @@ struct ance::cet::Runner::Implementation
 
         if (reporter_.isFailed())
         {
-            reporter_.trace(prefix, core::Location::nowhere())
-                << "run project file exit {file='" << file.string()
-                << "', status=fail-validate}";
+            reporter_.trace(
+                diagnostics::RunnerProjectExitFailValidate,
+                core::Location::nowhere()
+            ) << "run project file exit {file='"
+              << file.string() << "', status=fail-validate}";
 
             return std::nullopt;
         }
@@ -1999,7 +2060,7 @@ struct ance::cet::Runner::Implementation
 
     void declareCore(std::string const& code, std::string const& id)
     {
-        reporter_.trace(prefix, core::Location::nowhere())
+        reporter_.trace(diagnostics::RunnerCoreEnter, core::Location::nowhere())
             << "declare core enter {id=" << id << "}";
 
         utility::Optional<utility::Owned<bbt::Flow>> flow =
@@ -2007,15 +2068,18 @@ struct ance::cet::Runner::Implementation
 
         if (!flow.hasValue())
         {
-            reporter_.trace(prefix, core::Location::nowhere())
-                << "declare core exit {id=" << id << ", status=no-segment}";
+            reporter_.trace(
+                diagnostics::RunnerCoreExitNoSegment,
+                core::Location::nowhere()
+            ) << "declare core exit {id="
+              << id << ", status=no-segment}";
 
             throw std::runtime_error("Failed to parse embedded core declaration");
         }
 
         bbt_->scheduleCore(std::move(flow.value()));
 
-        reporter_.trace(prefix, core::Location::nowhere())
+        reporter_.trace(diagnostics::RunnerCoreExitOk, core::Location::nowhere())
             << "declare core exit {id=" << id << ", status=ok}";
     }
 

@@ -1,6 +1,7 @@
-#include "SourceTest.h"
-
 #include <catch2/catch_test_macros.hpp>
+
+#include "SourceTest.h"
+#include "ance/cet/Diagnostics.h"
 
 namespace ance
 {
@@ -99,8 +100,11 @@ public compute () : Size
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level    = core::Reporter::Level::ERROR,
-                          .content  = "Name 'compute' is already defined in this scope",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::NameAlreadyDefined,
+                          .parameters = test::parameters(
+                         core::Identifier::make("compute", core::Location::nowhere())
+                     ),
                           .location = test::SourceLocation::inPosition("declaration.nc", 7, 1)}
                 }
             }
@@ -203,10 +207,20 @@ public f (x: Size, x: Size) : Size
 
                 .expected_compilation = test::Compilation::SUCCESS,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::WARNING,
-                          .content = "Parameter 'x' hides earlier parameter",
+                    {.level      = core::DiagnosticLevel::WARNING,
+                          .diagnostic = cet::diagnostics::ParameterHidesParameter,
+                          .parameters = test::parameters(
+                         core::Identifier::make("x", core::Location::nowhere())
+                     ),
                           .location =
-                              test::SourceLocation::inPosition("declaration.nc", 2, 20)}
+                              test::SourceLocation::inPosition("declaration.nc", 2, 20),
+                          .annotations = {
+                         {.parameters = test::parameters(
+                              core::Identifier::make("x", core::Location::nowhere())
+                          ),
+                               .location =
+                                   test::SourceLocation::inPosition("declaration.nc", 2, 11)}
+                     }}
                 }
             }
         );
@@ -237,8 +251,10 @@ public f (x: 5) : Size
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::ERROR,
-                          .content = "Expected type 'Type' but got 'Size'",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::UnexpectedType,
+                          .parameters =
+                              test::parameters(std::string {"'Size'"}, std::string {"'Type'"}),
                           .location =
                               test::SourceLocation::inPosition("declaration.nc", 2, 14)}
                 }
@@ -268,8 +284,10 @@ public f (x: Size) : true
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::ERROR,
-                          .content = "Expected type 'Type' but got 'Bool'",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::UnexpectedType,
+                          .parameters =
+                              test::parameters(std::string {"'Bool'"}, std::string {"'Type'"}),
                           .location =
                               test::SourceLocation::inPosition("declaration.nc", 2, 22)}
                 }
@@ -332,8 +350,9 @@ public f () : Size
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level    = core::Reporter::Level::ERROR,
-                          .content  = "Not all paths return a value",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::MissingReturnValue,
+                          .parameters = test::parameters(),
                           .location = test::SourceLocation::inPosition("declaration.nc", 2, 1)}
                 }
             }
@@ -365,8 +384,9 @@ public f () : Size
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level    = core::Reporter::Level::ERROR,
-                          .content  = "Not all paths return a value",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::MissingReturnValue,
+                          .parameters = test::parameters(),
                           .location = test::SourceLocation::inPosition("declaration.nc", 2, 1)}
                 }
             }

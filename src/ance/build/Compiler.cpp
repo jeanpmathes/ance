@@ -9,7 +9,7 @@ struct ance::build::Compiler::Implementation
     class CET final : public cet::Visitor<>
     {
       public:
-        using cet::Visitor<>::visit;
+        using Visitor::visit;
 
         explicit CET(core::Reporter& reporter) : reporter_(reporter) {}
         ~CET() override = default;

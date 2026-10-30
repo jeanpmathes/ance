@@ -1,6 +1,7 @@
-#include "SourceTest.h"
-
 #include <catch2/catch_test_macros.hpp>
+
+#include "SourceTest.h"
+#include "ance/cet/Diagnostics.h"
 
 namespace ance
 {
@@ -62,8 +63,11 @@ public a: String := a;
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::ERROR,
-                          .content = "Cannot resolve name 'a'",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::UnresolvedName,
+                          .parameters = test::parameters(
+                         core::Identifier::make("a", core::Location::nowhere())
+                     ),
                           .location =
                               test::SourceLocation::inPosition("declarations.nc", 2, 21)}
                 }
@@ -91,12 +95,18 @@ public b: String := a;
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::ERROR,
-                          .content = "Cannot resolve name 'b'",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::UnresolvedName,
+                          .parameters = test::parameters(
+                         core::Identifier::make("b", core::Location::nowhere())
+                     ),
                           .location =
                               test::SourceLocation::inPosition("declarations.nc", 2, 21)},
-                    {.level   = core::Reporter::Level::ERROR,
-                          .content = "Cannot resolve name 'a'",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::UnresolvedName,
+                          .parameters = test::parameters(
+                         core::Identifier::make("a", core::Location::nowhere())
+                     ),
                           .location =
                               test::SourceLocation::inPosition("declarations.nc", 3, 21)}
                 }

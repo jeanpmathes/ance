@@ -1,6 +1,7 @@
-#include "SourceTest.h"
-
 #include <catch2/catch_test_macros.hpp>
+
+#include "SourceTest.h"
+#include "ance/cet/Diagnostics.h"
 
 namespace ance
 {
@@ -33,8 +34,9 @@ namespace ance
 )ance",
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::ERROR,
-                          .content = "Cannot create default value for type 'Identifier'",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::NoDefaultValue,
+                          .parameters = test::parameters(std::string {"'Identifier'"}),
                           .location =
                               test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 16)}
                 }

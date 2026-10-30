@@ -12,7 +12,7 @@ ance::utility::Owned<T>::Owned(std::unique_ptr<T>&& value) : value_(std::move(va
 {}
 
 template<typename T>
-ance::utility::Owned<T>::Owned(Owned<T>&& value) noexcept : value_(std::move(value.value_))
+ance::utility::Owned<T>::Owned(Owned&& value) noexcept : value_(std::move(value.value_))
 {}
 
 template<typename T>
@@ -22,7 +22,7 @@ ance::utility::Owned<T>::Owned(Owned<OtherT>&& value) noexcept : value_(std::mov
 {}
 
 template<typename T>
-ance::utility::Owned<T>& ance::utility::Owned<T>::operator=(Owned<T>&& value) noexcept
+ance::utility::Owned<T>& ance::utility::Owned<T>::operator=(Owned&& value) noexcept
 {
     value_ = std::move(value.value_);
     return *this;
@@ -38,7 +38,7 @@ ance::utility::Owned<T>& ance::utility::Owned<T>::operator=(Owned<OtherT>&& valu
 }
 
 template<typename T>
-T* ance::utility::Owned<T>::release(Owned<T>&& value)
+T* ance::utility::Owned<T>::release(Owned&& value)
 {
     return value.value_.release();
 }
@@ -88,11 +88,12 @@ ance::utility::Shared<T>::Shared(std::shared_ptr<T>&& value) : value_(std::move(
 {}
 
 template<typename T>
-ance::utility::Shared<T>::Shared(Shared<T>&& value) noexcept : value_(std::move(value.value_))
+ance::utility::Shared<T>::Shared(Shared&& value) noexcept
+    : value_(std::move(value.value_))
 {}
 
 template<typename T>
-ance::utility::Shared<T>::Shared(Shared<T>& value) noexcept : value_(value.value_)
+ance::utility::Shared<T>::Shared(Shared& value) noexcept : value_(value.value_)
 {}
 
 template<typename T>
@@ -120,7 +121,7 @@ ance::utility::Shared<T>::Shared(Shared<OtherT> const& value) noexcept : value_(
 {}
 
 template<typename T>
-ance::utility::Shared<T>& ance::utility::Shared<T>::operator=(Shared<T> value) noexcept
+ance::utility::Shared<T>& ance::utility::Shared<T>::operator=(Shared value) noexcept
 {
     std::swap(value_, value.value_);
     return *this;
@@ -154,7 +155,7 @@ ance::utility::Shared<T>& ance::utility::Shared<T>::operator=(Shared<OtherT> con
 }
 
 template<typename T>
-bool ance::utility::Shared<T>::operator==(Shared<T> const& other) const noexcept
+bool ance::utility::Shared<T>::operator==(Shared const& other) const noexcept
 {
     return value_ == other.value_;
 }

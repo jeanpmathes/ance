@@ -33,6 +33,10 @@ namespace ance::sources
         /// \return A view of the line.
         [[nodiscard]] std::u32string_view getLine(size_t line) const;
 
+        /// Get the number of source lines.
+        /// \return The number of lines read from the source file.
+        [[nodiscard]] size_t lineCount() const;
+
         /// Get a string view of a slice of a line.
         /// \param line The line number.
         /// \param column_start The first column to include, starting with index 1.

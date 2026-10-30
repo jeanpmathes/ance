@@ -1,10 +1,10 @@
 #include "Scope.h"
 
+#include "Diagnostics.h"
+#include "Temporary.h"
+#include "ValueExtensions.h"
 #include "ance/bbt/Function.h"
 #include "ance/bbt/Type.h"
-
-#include "ance/cet/Temporary.h"
-#include "ance/cet/ValueExtensions.h"
 
 ance::cet::FindResult ance::cet::FindResult::found(
     utility::Shared<bbt::Value const> value
@@ -58,7 +58,7 @@ ance::utility::Optional<ance::utility::Shared<ance::bbt::Value const>> ance::cet
 
     if (check == DeclarationCheckResult::BLOCKS_OUTER)
     {
-        reporter.error(location)
+        reporter.error(diagnostics::LateShadowing, location)
             << "Declaring " << identifier
             << " in this scope would block previous access to it outside of the scope";
         return std::nullopt;
@@ -66,7 +66,7 @@ ance::utility::Optional<ance::utility::Shared<ance::bbt::Value const>> ance::cet
 
     if (check == DeclarationCheckResult::ALREADY_DEFINED)
     {
-        reporter.error(location)
+        reporter.error(diagnostics::NameAlreadyDefined, location)
             << "Name " << identifier << " is already defined in this scope";
         return std::nullopt;
     }

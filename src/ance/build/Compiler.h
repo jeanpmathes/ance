@@ -5,6 +5,11 @@
 #include "ance/core/Reporter.h"
 #include "ance/utility/Owners.h"
 
+namespace ance::sources
+{
+    class SourceTree;
+}
+
 namespace ance::cet
 {
     struct Unit;
@@ -17,7 +22,11 @@ namespace ance::build
     class Compiler
     {
       public:
-        Compiler(sources::SourceTree& source_tree, core::Reporter& reporter, core::Context& context);
+        Compiler(
+            sources::SourceTree& source_tree,
+            core::Reporter&      reporter,
+            core::Context&       context
+        );
         ~Compiler();
 
         /// Compile a project.

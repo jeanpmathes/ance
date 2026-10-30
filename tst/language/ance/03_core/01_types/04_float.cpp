@@ -1,6 +1,7 @@
-#include "SourceTest.h"
-
 #include <catch2/catch_test_macros.hpp>
+
+#include "SourceTest.h"
+#include "ance/cet/Diagnostics.h"
 
 namespace ance
 {
@@ -279,9 +280,13 @@ namespace ance
 )ance",
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level = core::Reporter::Level::ERROR,
-                          .content =
-                              "Operator '+' is not defined for types 'Half' and 'Single'",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::UndefinedBinaryOperator,
+                          .parameters = test::parameters(
+                         std::string {"+"},
+                         std::string {"'Half'"},
+                         std::string {"'Single'"}
+                     ),
                           .location =
                               test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 24)}
                 }

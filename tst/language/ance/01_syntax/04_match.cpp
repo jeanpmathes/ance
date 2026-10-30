@@ -1,6 +1,7 @@
-#include "SourceTest.h"
-
 #include <catch2/catch_test_macros.hpp>
+
+#include "SourceTest.h"
+#include "ance/cet/Diagnostics.h"
 
 namespace ance
 {
@@ -61,12 +62,14 @@ namespace ance
 
                 .expected_compilation = test::Compilation::SUCCESS,
                 .expected_output      = {
-                    {.level    = core::Reporter::Level::INFO,
-                          .content  = "OK",
-                          .location = {}},
-                    {.level    = core::Reporter::Level::INFO,
-                          .content  = "OK",
-                          .location = {}}
+                    {.level      = core::DiagnosticLevel::INFO,
+                          .diagnostic = cet::diagnostics::Log,
+                          .parameters = test::parameters(std::string {"OK"}),
+                          .location   = {}},
+                    {.level      = core::DiagnosticLevel::INFO,
+                          .diagnostic = cet::diagnostics::Log,
+                          .parameters = test::parameters(std::string {"OK"}),
+                          .location   = {}}
                 }
             }
         );
@@ -91,8 +94,10 @@ namespace ance
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::ERROR,
-                          .content = "Expected type 'Size' but got 'Bool'",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::UnexpectedType,
+                          .parameters =
+                              test::parameters(std::string {"'Bool'"}, std::string {"'Size'"}),
                           .location =
                               test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 5, 9)}
                 }
@@ -116,8 +121,9 @@ namespace ance
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::ERROR,
-                          .content = "Match does not cover all possible states of type 'Size'",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::IncompleteMatch,
+                          .parameters = test::parameters(std::string {"'Size'"}),
                           .location =
                               test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 5)}
                 }
@@ -174,8 +180,10 @@ namespace ance
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::ERROR,
-                          .content = "Could not find common type for types 'Size' and 'Bool'",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::NoCommonType,
+                          .parameters =
+                              test::parameters(std::string {"'Size'"}, std::string {"'Bool'"}),
                           .location =
                               test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 24)}
                 }
@@ -203,13 +211,19 @@ namespace ance
 
                 .expected_compilation = test::Compilation::SUCCESS,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::WARNING,
-                          .content = "Pattern not reachable",
+                    {.level      = core::DiagnosticLevel::WARNING,
+                          .diagnostic = cet::diagnostics::UnreachablePattern,
+                          .parameters = test::parameters(),
                           .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 6, 9)},
-                    {.level    = core::Reporter::Level::INFO,
-                          .content  = "OK",
-                          .location = {}}
+                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 6, 9),
+                          .annotations =
+                              {{.parameters = test::parameters(),
+                                .location   = test::SourceLocation::
+                                    inPosition(test::MAIN_SOURCE_FILE, 5, 9)}}},
+                    {.level      = core::DiagnosticLevel::INFO,
+                          .diagnostic = cet::diagnostics::Log,
+                          .parameters = test::parameters(std::string {"OK"}),
+                          .location   = {}}
                 }
             }
         );
@@ -235,13 +249,19 @@ namespace ance
 
                 .expected_compilation = test::Compilation::SUCCESS,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::WARNING,
-                          .content = "Pattern not reachable",
+                    {.level      = core::DiagnosticLevel::WARNING,
+                          .diagnostic = cet::diagnostics::UnreachablePattern,
+                          .parameters = test::parameters(),
                           .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 5, 17)},
-                    {.level    = core::Reporter::Level::INFO,
-                          .content  = "OK",
-                          .location = {}}
+                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 5, 17),
+                          .annotations =
+                              {{.parameters = test::parameters(),
+                                .location   = test::SourceLocation::
+                                    inPosition(test::MAIN_SOURCE_FILE, 5, 9)}}},
+                    {.level      = core::DiagnosticLevel::INFO,
+                          .diagnostic = cet::diagnostics::Log,
+                          .parameters = test::parameters(std::string {"OK"}),
+                          .location   = {}}
                 }
             }
         );
@@ -266,13 +286,19 @@ namespace ance
 
                 .expected_compilation = test::Compilation::SUCCESS,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::WARNING,
-                          .content = "Pattern not reachable",
+                    {.level      = core::DiagnosticLevel::WARNING,
+                          .diagnostic = cet::diagnostics::UnreachablePattern,
+                          .parameters = test::parameters(),
                           .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 6, 9)},
-                    {.level    = core::Reporter::Level::INFO,
-                          .content  = "OK",
-                          .location = {}}
+                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 6, 9),
+                          .annotations =
+                              {{.parameters = test::parameters(),
+                                .location   = test::SourceLocation::
+                                    inPosition(test::MAIN_SOURCE_FILE, 5, 9)}}},
+                    {.level      = core::DiagnosticLevel::INFO,
+                          .diagnostic = cet::diagnostics::Log,
+                          .parameters = test::parameters(std::string {"OK"}),
+                          .location   = {}}
                 }
             }
         );

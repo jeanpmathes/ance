@@ -1,6 +1,8 @@
-#include "SourceTest.h"
-
 #include <catch2/catch_test_macros.hpp>
+
+#include "SourceTest.h"
+#include "ance/ast/Diagnostics.h"
+#include "ance/cet/Diagnostics.h"
 
 namespace ance
 {
@@ -39,8 +41,9 @@ namespace ance
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::ERROR,
-                          .content = "Constants must be assigned a value on declaration",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = ast::diagnostics::UninitializedConstant,
+                          .parameters = test::parameters(),
                           .location =
                               test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 5)}
                 }
@@ -60,8 +63,10 @@ namespace ance
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::ERROR,
-                          .content = "Expected type 'Type' but got 'Size'",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::UnexpectedType,
+                          .parameters =
+                              test::parameters(std::string {"'Size'"}, std::string {"'Type'"}),
                           .location =
                               test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 18)}
                 }
@@ -86,8 +91,9 @@ namespace ance
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::ERROR,
-                          .content = "Can only store to variable reference values",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::StoreToNonVariable,
+                          .parameters = test::parameters(),
                           .location =
                               test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 5, 5)}
                 }

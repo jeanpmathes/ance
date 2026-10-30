@@ -65,7 +65,7 @@ namespace ance::core
         /// \return The last column number. Can be equal to column for single character locations.
         [[nodiscard]] size_t columnEnd() const;
 
-        /// Get the file index of this location.
+        /// Get the file's index in the source tree that created this location.
         /// \return The file index.
         [[nodiscard]] size_t fileIndex() const;
 

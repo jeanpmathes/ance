@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <ranges>
 
+#include "Diagnostics.h"
 #include "ValueExtensions.h"
 #include "ance/bbt/IntrinsicSignature.h"
 #include "ance/bbt/Type.h"
@@ -403,13 +404,14 @@ struct ance::cet::IntrinsicsRunner::Implementation
                 break;
 
             case EraseResult::IS_OUTER:
-                reporter_.error(identifier.location())
-                    << "Cannot erase " << identifier
-                    << " because it is declared in an outer scope";
+                reporter_.error(diagnostics::CannotEraseOuterName, identifier.location())
+                    << "Erase of " << identifier
+                    << " which is declared in an outer scope";
                 abort();
                 break;
             case EraseResult::IS_NOT_ORDERED:
-                reporter_.error(state_.location) << "Cannot erase in an un-ordered scope";
+                reporter_.error(diagnostics::EraseInUnorderedScope, state_.location)
+                    << "Erase in an unordered scope";
                 abort();
                 break;
         }
@@ -421,7 +423,8 @@ struct ance::cet::IntrinsicsRunner::Implementation
 
         if (scope.parent() == nullptr)
         {
-            reporter_.error(state_.location) << "Scope has no parent";
+            reporter_.error(diagnostics::ScopeHasNoParent, state_.location)
+                << "Scope has no parent";
             abort();
             return;
         }
@@ -435,7 +438,7 @@ struct ance::cet::IntrinsicsRunner::Implementation
         core::Location const& location =
             state_.arguments->at(1)->as<bbt::Location>().value();
 
-        reporter_.info(location) << value;
+        reporter_.info(diagnostics::Log, location) << value;
 
         setResult(bbt::Unit::make(type_context_));
     }
@@ -479,7 +482,8 @@ struct ance::cet::IntrinsicsRunner::Implementation
         std::optional<core::Intrinsic> target = core::Intrinsic::fromString(name);
         if (!target.has_value())
         {
-            reporter_.error(state_.location) << "Unknown intrinsic: '" << name << "'";
+            reporter_.error(diagnostics::UnknownIntrinsic, state_.location)
+                << "Unknown intrinsic: '" << name << "'";
             abort();
             return;
         }
@@ -535,7 +539,8 @@ struct ance::cet::IntrinsicsRunner::Implementation
 
         if (rhs == 0)
         {
-            reporter_.error(state_.location) << "Division by zero";
+            reporter_.error(diagnostics::DivisionByZero, state_.location)
+                << "Division by zero";
             abort();
             return;
         }
@@ -550,7 +555,8 @@ struct ance::cet::IntrinsicsRunner::Implementation
 
         if (rhs == 0)
         {
-            reporter_.error(state_.location) << "Division by zero";
+            reporter_.error(diagnostics::DivisionByZero, state_.location)
+                << "Division by zero";
             abort();
             return;
         }

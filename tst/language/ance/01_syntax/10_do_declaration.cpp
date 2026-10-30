@@ -1,6 +1,7 @@
-#include "SourceTest.h"
-
 #include <catch2/catch_test_macros.hpp>
+
+#include "SourceTest.h"
+#include "ance/cet/Diagnostics.h"
 
 namespace ance
 {
@@ -28,9 +29,10 @@ do log1str("OK");
 
                 .expected_compilation = test::Compilation::SUCCESS,
                 .expected_output      = {
-                    {.level    = core::Reporter::Level::INFO,
-                          .content  = "OK",
-                          .location = {}}
+                    {.level      = core::DiagnosticLevel::INFO,
+                          .diagnostic = cet::diagnostics::Log,
+                          .parameters = test::parameters(std::string {"OK"}),
+                          .location   = {}}
                 }
             }
         );
@@ -85,12 +87,14 @@ do log1str("OK");
 
                 .expected_compilation = test::Compilation::SUCCESS,
                 .expected_output      = {
-                    {.level    = core::Reporter::Level::INFO,
-                          .content  = "OK",
-                          .location = {}},
-                    {.level    = core::Reporter::Level::INFO,
-                          .content  = "OK",
-                          .location = {}}
+                    {.level      = core::DiagnosticLevel::INFO,
+                          .diagnostic = cet::diagnostics::Log,
+                          .parameters = test::parameters(std::string {"OK"}),
+                          .location   = {}},
+                    {.level      = core::DiagnosticLevel::INFO,
+                          .diagnostic = cet::diagnostics::Log,
+                          .parameters = test::parameters(std::string {"OK"}),
+                          .location   = {}}
                 }
             }
         );

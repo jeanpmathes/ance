@@ -1,6 +1,8 @@
-#include "SourceTest.h"
-
 #include <catch2/catch_test_macros.hpp>
+
+#include "SourceTest.h"
+#include "ance/bbt/Diagnostics.h"
+#include "ance/cet/Diagnostics.h"
 
 namespace ance
 {
@@ -112,8 +114,11 @@ namespace ance
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::ERROR,
-                          .content = "Cannot resolve name 'value'",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::UnresolvedName,
+                          .parameters = test::parameters(
+                         core::Identifier::make("value", core::Location::nowhere())
+                     ),
                           .location =
                               test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 4, 44)}
                 }
@@ -137,10 +142,13 @@ namespace ance
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::ERROR,
-                          .content = "Call to 'Lambda'0' with wrong number of arguments: "
-                                          "expected 1 but "
-                                          "got 2",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::WrongArgumentCount,
+                          .parameters = test::parameters(
+                         std::string {"'Lambda'0'"},
+                         size_t {1},
+                         size_t {2}
+                     ),
                           .location =
                               test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 4, 12)}
                 }
@@ -164,8 +172,10 @@ namespace ance
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::ERROR,
-                          .content = "Expected type 'Size' but got 'Bool'",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::UnexpectedType,
+                          .parameters =
+                              test::parameters(std::string {"'Bool'"}, std::string {"'Size'"}),
                           .location =
                               test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 4, 14)}
                 }
@@ -189,8 +199,10 @@ namespace ance
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::ERROR,
-                          .content = "Expected type 'Type' but got 'Size'",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::UnexpectedType,
+                          .parameters =
+                              test::parameters(std::string {"'Size'"}, std::string {"'Type'"}),
                           .location =
                               test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 29)}
                 }
@@ -211,8 +223,10 @@ namespace ance
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::ERROR,
-                          .content = "Expected type 'Type' but got 'Bool'",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::UnexpectedType,
+                          .parameters =
+                              test::parameters(std::string {"'Bool'"}, std::string {"'Type'"}),
                           .location =
                               test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 36)}
                 }
@@ -233,8 +247,9 @@ namespace ance
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::ERROR,
-                          .content = "Can only store to variable reference values",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::StoreToNonVariable,
+                          .parameters = test::parameters(),
                           .location =
                               test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 43)}
                 }
@@ -261,8 +276,9 @@ namespace ance
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::ERROR,
-                          .content = "Break statement outside of loop",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = bbt::diagnostics::BreakOutsideLoop,
+                          .parameters = test::parameters(),
                           .location =
                               test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 5, 41)}
                 }
@@ -287,10 +303,20 @@ namespace ance
 
                 .expected_compilation = test::Compilation::SUCCESS,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::WARNING,
-                          .content = "Parameter 'x' hides earlier parameter",
+                    {.level      = core::DiagnosticLevel::WARNING,
+                          .diagnostic = cet::diagnostics::ParameterHidesParameter,
+                          .parameters = test::parameters(
+                         core::Identifier::make("x", core::Location::nowhere())
+                     ),
                           .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 35)}
+                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 35),
+                          .annotations = {
+                         {.parameters = test::parameters(
+                              core::Identifier::make("x", core::Location::nowhere())
+                          ),
+                               .location = test::SourceLocation::
+                                   inPosition(test::MAIN_SOURCE_FILE, 3, 26)}
+                     }}
                 }
             }
         );
@@ -330,8 +356,9 @@ namespace ance
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::ERROR,
-                          .content = "Not all paths return a value",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::MissingReturnValue,
+                          .parameters = test::parameters(),
                           .location =
                               test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 24)}
                 }

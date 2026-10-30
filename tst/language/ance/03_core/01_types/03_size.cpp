@@ -1,6 +1,7 @@
-#include "SourceTest.h"
-
 #include <catch2/catch_test_macros.hpp>
+
+#include "SourceTest.h"
+#include "ance/cet/Diagnostics.h"
 
 namespace ance
 {
@@ -68,9 +69,10 @@ namespace ance
 }
 )ance",
             .expected_compilation = test::Compilation::FAILURE,
-            .expected_output = {{core::Reporter::Level::ERROR,
-                                 "Division by zero",
-                                 test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 24)}}
+            .expected_output = {{.level = core::DiagnosticLevel::ERROR,
+                                 .diagnostic = cet::diagnostics::DivisionByZero,
+                                 .parameters = test::parameters(),
+                                 .location = test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 24)}}
         });
     }
 
@@ -83,9 +85,10 @@ namespace ance
 }
 )ance",
             .expected_compilation = test::Compilation::FAILURE,
-            .expected_output = {{core::Reporter::Level::ERROR,
-                                 "Division by zero",
-                                 test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 24)}}
+            .expected_output = {{.level = core::DiagnosticLevel::ERROR,
+                                 .diagnostic = cet::diagnostics::DivisionByZero,
+                                 .parameters = test::parameters(),
+                                 .location = test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 24)}}
         });
     }*/
 

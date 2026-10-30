@@ -42,6 +42,11 @@ std::u32string_view ance::sources::SourceFile::getLine(size_t const line) const
     return std::u32string_view(lines_[line - 1]);
 }
 
+size_t ance::sources::SourceFile::lineCount() const
+{
+    return lines_.size() - 1;
+}
+
 std::u32string_view ance::sources::SourceFile::getLineSlice(
     size_t const line,
     unsigned int column_start,

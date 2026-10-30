@@ -5,31 +5,23 @@
 #include <ranges>
 #include <stdexcept>
 
-#include <boost/locale/encoding_utf.hpp>
-
 #include <ANTLRInputStream.h>
 #include <DefaultErrorStrategy.h>
+#include <boost/locale/encoding_utf.hpp>
 
-#include "anceBaseVisitor.h"
-#include "anceLexer.h"
-#include "anceParser.h"
-
+#include "Diagnostics.h"
+#include "Printer.h"
+#include "ance/ast/Node.h"
 #include "ance/core/BinaryOperator.h"
 #include "ance/core/Context.h"
 #include "ance/core/ExecutionModifier.h"
 #include "ance/core/Identifier.h"
 #include "ance/core/UnaryOperator.h"
-
 #include "ance/sources/SourceFile.h"
 #include "ance/sources/SourceTree.h"
-
-#include "Printer.h"
-#include "ance/ast/Node.h"
-
-namespace
-{
-    auto prefix = "parser";
-}
+#include "anceBaseVisitor.h"
+#include "anceLexer.h"
+#include "anceParser.h"
 
 namespace ance::ast
 {
@@ -122,15 +114,19 @@ namespace ance::ast
 
                 if (offending_symbol->getType() == grammar::anceLexer::ERROR_CHAR)
                 {
-                    parent_.reporter_.error(location(line, char_position))
-                        << "Unexpected character";
+                    parent_.reporter_.error(
+                        diagnostics::UnexpectedCharacter,
+                        location(line, char_position)
+                    ) << "Unexpected character";
                     return;
                 }
 
                 if (offending_symbol->getType() == grammar::anceLexer::EOF)
                 {
-                    parent_.reporter_.error(location(line, char_position))
-                        << "Unexpected end of file";
+                    parent_.reporter_.error(
+                        diagnostics::UnexpectedEndOfFile,
+                        location(line, char_position)
+                    ) << "Unexpected end of file";
                     return;
                 }
 
@@ -139,8 +135,10 @@ namespace ance::ast
                 if (static_cast<size_t>(expected_tokens.getSingleElement())
                     == grammar::anceLexer::EOF)
                 {
-                    parent_.reporter_.error(location(line, char_position))
-                        << "At most one top-level statement per file allowed";
+                    parent_.reporter_.error(
+                        diagnostics::ExtraTopLevelStatement,
+                        location(line, char_position)
+                    ) << "Multiple top-level statements in one file";
                     return;
                 }
 
@@ -148,6 +146,7 @@ namespace ance::ast
                     == grammar::anceLexer::SEMICOLON)
                 {
                     parent_.reporter_.error(
+                        diagnostics::MissingSemicolon,
                         location(previous_line, previous_char_position + 1)
                     ) << "Missing semicolon";
                     return;
@@ -166,8 +165,10 @@ namespace ance::ast
                         static_cast<size_t>(grammar::anceLexer::POINTY_BRACKET_CLOSE)
                     ))
                 {
-                    parent_.reporter_.error(location(line, char_position))
-                        << "Potential missing or mismatched closing bracket";
+                    parent_.reporter_.error(
+                        diagnostics::ClosingBracketMismatch,
+                        location(line, char_position)
+                    ) << "Possibly missing or mismatched closing bracket";
                     return;
                 }
 
@@ -184,16 +185,21 @@ namespace ance::ast
                         );
                     }
 
-                    parent_.reporter_.error(location(line, char_position))
-                        << "Expected " << expected_text << " somewhere around here";
+                    parent_.reporter_.error(
+                        diagnostics::ExpectedToken,
+                        location(line, char_position)
+                    ) << "Unexpected input; expected "
+                      << expected_text;
                     return;
                 }
 
                 if (!expected_tokens.isEmpty())
                 {
-                    parent_.reporter_.error(location(line, char_position))
-                        << "Unexpected token '" << offending_symbol->getText()
-                        << "', check it and previous tokens for errors";
+                    parent_.reporter_.error(
+                        diagnostics::UnexpectedToken,
+                        location(line, char_position)
+                    ) << "Unexpected token '"
+                      << offending_symbol->getText() << "'";
 
                     return;
                 }
@@ -358,9 +364,12 @@ namespace ance::ast
             antlr4::ParserRuleContext const* context
         )
         {
-            auto msg = reporter_.trace(prefix, core::Location::nowhere());
-            msg << "visit node " << node_name << " " << location(context);
-            return msg;
+            auto message =
+                reporter_.trace(diagnostics::ParseNode, core::Location::nowhere());
+
+            message << "visit node " << node_name << " " << location(context);
+
+            return message;
         }
 
       public:
@@ -591,8 +600,10 @@ namespace ance::ast
 
             if (execution_modifier != core::ExecutionModifier::ANY_EXECUTION)
             {
-                reporter_.error(location(context->executionMode()))
-                    << "Execution modifiers are not yet supported";
+                reporter_.error(
+                    diagnostics::UnsupportedFeature,
+                    location(context->executionMode())
+                ) << "Use of an execution modifier, which are not supported yet";
                 execution_modifier = core::ExecutionModifier::ANY_EXECUTION;
             }
 
@@ -630,8 +641,10 @@ namespace ance::ast
 
             if (execution_modifier != core::ExecutionModifier::ANY_EXECUTION)
             {
-                reporter_.error(location(context->executionMode()))
-                    << "Execution modifiers are not yet supported";
+                reporter_.error(
+                    diagnostics::UnsupportedFeature,
+                    location(context->executionMode())
+                ) << "Use of an execution modifier, which are not supported yet";
                 execution_modifier = core::ExecutionModifier::ANY_EXECUTION;
             }
 
@@ -709,8 +722,8 @@ namespace ance::ast
 
             if (variability.isConstant() && !expression.hasValue())
             {
-                reporter_.error(location(context))
-                    << "Constants must be assigned a value on declaration";
+                reporter_.error(diagnostics::UninitializedConstant, location(context))
+                    << "Constant declared without an initial value";
                 expression = expectExpression(context->assigned);
             }
 
@@ -1769,7 +1782,7 @@ struct ance::ast::Parser::Implementation
         Reader&&             reader
     )
     {
-        reporter_.trace(prefix, core::Location::nowhere())
+        reporter_.trace(diagnostics::ParseEnter, core::Location::nowhere())
             << "parse enter {id=" << id << "}";
 
         utility::Optional<utility::Owned<Target>> result;
@@ -1805,8 +1818,10 @@ struct ance::ast::Parser::Implementation
         }
         else
         {
-            reporter_.error(core::Location::file(source_file->index()))
-                << "Failed to read file";
+            reporter_.error(
+                diagnostics::FileReadFailed,
+                core::Location::file(source_file->index())
+            ) << "Failed to read file";
         }
 
         if (result.hasValue())
@@ -1821,14 +1836,14 @@ struct ance::ast::Parser::Implementation
 
         if (reporter_.isFailed())
         {
-            reporter_.trace(prefix, core::Location::nowhere())
+            reporter_.trace(diagnostics::ParseExit, core::Location::nowhere())
                 << "parse exit {id=" << id << ", status=fail}";
 
             result = std::nullopt;
         }
         else
         {
-            reporter_.trace(prefix, core::Location::nowhere())
+            reporter_.trace(diagnostics::ParseExit, core::Location::nowhere())
                 << "parse exit {id=" << id << ", status=ok}";
         }
 

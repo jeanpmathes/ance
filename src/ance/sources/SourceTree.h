@@ -4,10 +4,9 @@
 #include <filesystem>
 #include <ranges>
 
+#include "SourceFile.h"
 #include "ance/utility/Containers.h"
 #include "ance/utility/Owners.h"
-
-#include "SourceFile.h"
 
 namespace ance::sources
 {
@@ -28,6 +27,11 @@ namespace ance::sources
         /// \param index The index of the file.
         /// \return The source file.
         SourceFile& getFile(size_t index);
+
+        /// Get a source file by index.
+        /// \param index The index of the file.
+        /// \return The source file.
+        [[nodiscard]] SourceFile const& getFile(size_t index) const;
 
         /// Get all source files.
         /// \return The source files.

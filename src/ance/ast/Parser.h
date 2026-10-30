@@ -11,6 +11,11 @@ namespace ance::core
     class Context;
 }
 
+namespace ance::sources
+{
+    class SourceTree;
+}
+
 namespace ance::ast
 {
     struct File;

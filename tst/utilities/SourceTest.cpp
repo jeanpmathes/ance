@@ -1,17 +1,18 @@
 #include "SourceTest.h"
 
 #include <algorithm>
-#include <regex>
-#include <span>
-#include <sstream>
+#include <ranges>
 #include <stdexcept>
 #include <vector>
 
+#include <boost/locale.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include "ance/Program.h"
-
 #include "TemporaryDirectory.h"
+#include "ance/build/Compiler.h"
+#include "ance/core/Context.h"
+#include "ance/core/Reporter.h"
+#include "ance/sources/SourceTree.h"
 
 namespace
 {
@@ -23,14 +24,9 @@ namespace
         TestProject(TestProject const&)            = delete;
         TestProject& operator=(TestProject const&) = delete;
 
-        [[nodiscard]] std::filesystem::path getSourcePath() const
+        [[nodiscard]] std::filesystem::path const& root() const
         {
-            return directory_.root() / source_paths_.front();
-        }
-
-        [[nodiscard]] std::span<std::filesystem::path const> getSourcePaths() const
-        {
-            return source_paths_;
+            return directory_.root();
         }
 
         void addSource(
@@ -55,112 +51,28 @@ namespace
         std::vector<std::filesystem::path> source_paths_;
     };
 
-    ance::core::Reporter::Level getLevel(std::string_view const level)
+    class Diagnostics final : public ance::core::DiagnosticSink
     {
-        if (level == "trace") return ance::core::Reporter::Level::TRACE;
-        if (level == "info") return ance::core::Reporter::Level::INFO;
-        if (level == "warning") return ance::core::Reporter::Level::WARNING;
-        if (level == "error") return ance::core::Reporter::Level::ERROR;
-
-        throw std::invalid_argument(
-            "Unknown compiler output level: " + std::string(level)
-        );
-    }
-
-    bool isSourcePath(
-        std::string_view const                       path,
-        std::span<std::filesystem::path const> const source_paths
-    )
-    {
-        return std::ranges::any_of(
-            source_paths,
-            [&](std::filesystem::path const& source_path) {
-                return source_path.generic_string() == path;
-            }
-        );
-    }
-
-    void parseCompilerOutput(
-        ance::test::CompilerOutput&                  output,
-        std::string const&                           message,
-        std::span<std::filesystem::path const> const source_paths
-    )
-    {
-        static std::regex const message_pattern {
-            R"(^(?:((?:(.+) )?\((?:(\d+):(\d+))?\) ))?(.*)$)"
-        };
-
-        std::smatch match;
-
-        if (std::regex_match(message, match, message_pattern))
+      public:
+        void receiveDiagnostic(ance::core::Diagnostic const& diagnostic) override
         {
-            bool const is_project_location =
-                match[1].matched && !match[2].matched && !match[3].matched;
-            bool const is_source_location = match[1].matched && match[2].matched
-                                         && isSourcePath(match[2].str(), source_paths);
-
-            if (is_project_location || is_source_location)
-            {
-                ance::test::SourceLocation location;
-
-                if (match[2].matched)
-                {
-                    location.relative_path = match[2].str();
-                }
-
-                if (match[3].matched)
-                {
-                    location.line   = std::stoull(match[3].str());
-                    location.column = std::stoull(match[4].str());
-                }
-
-                output.location = location;
-                output.content  = match[5].str();
-            }
-            else
-            {
-                output.content = message;
-            }
-        }
-        else
-        {
-            throw std::invalid_argument("Invalid compiler output message: " + message);
-        }
-    }
-
-    std::vector<ance::test::CompilerOutput> parseCompilerOutput(
-        std::string const&                           output,
-        std::span<std::filesystem::path const> const source_paths
-    )
-    {
-        static std::regex const output_pattern {
-            R"(^ance: (trace|info|warning|error): (.*)$)"
-        };
-
-        std::istringstream                      lines(output);
-        std::vector<ance::test::CompilerOutput> compiler_output;
-        std::string                             line;
-
-        while (std::getline(lines, line))
-        {
-            if (line.ends_with('\r')) line.pop_back();
-
-            std::smatch match;
-            if (std::regex_match(line, match, output_pattern))
-            {
-                ance::test::CompilerOutput& entry = compiler_output.emplace_back();
-                entry.level                       = getLevel(match[1].str());
-                parseCompilerOutput(entry, match[2].str(), source_paths);
-            }
+            messages.push_back(diagnostic);
         }
 
-        return compiler_output;
-    }
+        void receiveSummary(ance::core::DiagnosticSummary const&) override {}
+
+        std::vector<ance::core::Diagnostic> messages;
+    };
 }
 
 ance::test::SourceLocation ance::test::SourceLocation::inProject()
 {
     return {};
+}
+
+ance::test::SourceLocation ance::test::SourceLocation::inCore()
+{
+    return {.core = true};
 }
 
 ance::test::SourceLocation ance::test::SourceLocation::inFile(
@@ -179,41 +91,122 @@ ance::test::SourceLocation ance::test::SourceLocation::inPosition(
     return {.relative_path = path, .line = line, .column = column};
 }
 
-std::ostream& ance::test::operator<<(std::ostream& out, CompilerOutput const& output)
+bool ance::test::SourceLocation::matches(
+    core::Location const&      actual,
+    sources::SourceTree const& source_tree
+) const
 {
-    out << "CompilerOutput{level=";
+    if (actual.isNowhere()) return false;
+    if (actual.isProject()) return *this == inProject();
+    if (actual.isCore()) return *this == inCore();
+
+    auto const& path = source_tree.getFile(actual.fileIndex()).getRelativePath();
+    if (actual.isFile()) return *this == inFile(path);
+
+    return *this == inPosition(path, actual.line(), actual.column());
+}
+
+bool ance::test::ExpectedDiagnosticAnnotation::matchesParameters(
+    std::vector<std::any> const& actual
+) const
+{
+    if (!parameters) return true;
+
+    return std::ranges::equal(*parameters, actual, &ExpectedDiagnosticParameter::matches);
+}
+
+bool ance::test::ExpectedDiagnosticAnnotation::matches(
+    core::DiagnosticAnnotation const& actual,
+    sources::SourceTree const&        source_tree
+) const
+{
+    if (content && *content != actual.message) return false;
+    if (!matchesParameters(actual.parameters)) return false;
+
+    if (!location.hasValue()) return actual.location.isNowhere();
+
+    return location.value().matches(actual.location, source_tree);
+}
+
+bool ance::test::ExpectedOutput::matches(
+    core::Diagnostic const&    actual,
+    sources::SourceTree const& source_tree
+) const
+{
+    if (diagnostic.id.empty()) return false;
+    if (diagnostic.id != actual.id) return false;
+    if (level != actual.level) return false;
+    if (actual.annotations.empty()) return false;
+
+    ExpectedDiagnosticAnnotation const primary {
+        .parameters = parameters,
+        .content    = content,
+        .location   = location
+    };
+    if (!primary.matches(actual.annotations.front(), source_tree)) return false;
+
+    return std::ranges::equal(
+        annotations,
+        actual.annotations | std::views::drop(1),
+        std::bind_back(&ExpectedDiagnosticAnnotation::matches, std::cref(source_tree))
+    );
+}
+
+std::ostream& ance::test::operator<<(std::ostream& out, ExpectedOutput const& output)
+{
+    out << "ExpectedOutput{level=";
 
     switch (output.level)
     {
-        case core::Reporter::Level::TRACE:
+        case core::DiagnosticLevel::TRACE:
             out << "TRACE";
             break;
-        case core::Reporter::Level::INFO:
+        case core::DiagnosticLevel::INFO:
             out << "INFO";
             break;
-        case core::Reporter::Level::WARNING:
+        case core::DiagnosticLevel::WARNING:
             out << "WARNING";
             break;
-        case core::Reporter::Level::ERROR:
+        case core::DiagnosticLevel::ERROR:
             out << "ERROR";
             break;
     }
 
-    out << ", content=\"" << output.content << "\"";
+    out << ", id=\"" << output.diagnostic.id << "\"";
+    if (output.content) out << ", content=\"" << *output.content << "\"";
 
     if (output.location.hasValue())
     {
         out << ", location=" << output.location.value();
     }
 
-    out << "}";
+    out << ", annotations=[";
+    for (size_t index = 0; index < output.annotations.size(); index++)
+    {
+        if (index > 0) out << ", ";
+        out << output.annotations[index];
+    }
+    out << "]}";
 
     return out;
+}
+
+std::ostream& ance::test::operator<<(
+    std::ostream&                       out,
+    ExpectedDiagnosticAnnotation const& annotation
+)
+{
+    out << "Annotation{";
+    if (annotation.content) out << "content=\"" << *annotation.content << "\"";
+    if (annotation.location.hasValue())
+        out << ", location=" << annotation.location.value();
+    return out << "}";
 }
 
 std::ostream& ance::test::operator<<(std::ostream& out, SourceLocation const& location)
 {
     out << "SourceLocation{";
+    if (location.core) out << "core";
 
     if (location.relative_path.hasValue())
     {
@@ -248,7 +241,7 @@ std::ostream& ance::test::operator<<(std::ostream& out, SourceLocation const& lo
 void ance::test::checkSource(
     std::string_view const                      source,
     Compilation const                           expected_compilation,
-    std::initializer_list<CompilerOutput> const expected_output
+    std::initializer_list<ExpectedOutput> const expected_output
 )
 {
     checkSources(source, {}, expected_compilation, expected_output);
@@ -258,7 +251,7 @@ void ance::test::checkSources(
     std::string_view const                      source,
     std::initializer_list<Source> const         additional_sources,
     Compilation const                           expected_compilation,
-    std::initializer_list<CompilerOutput> const expected_output
+    std::initializer_list<ExpectedOutput> const expected_output
 )
 {
     TestProject project;
@@ -267,35 +260,39 @@ void ance::test::checkSources(
     for (auto const& [relative_path, content] : additional_sources)
         project.addSource(relative_path, content);
 
-    std::ostringstream program_output;
-    std::ostringstream compiler_output;
+    static bool const locale_initialized = [] {
+        boost::locale::generator const generator;
+        std::locale::global(generator(""));
+        return true;
+    }();
+    (void) locale_initialized;
 
-    std::vector<std::string> arguments {
-        "ance",
-        "--no-color",
-        project.getSourcePath().string()
-    };
-    std::vector<char*> argument_pointers(arguments.size(), nullptr);
-    std::ranges::transform(
-        arguments,
-        argument_pointers.begin(),
-        [](std::string& argument) { return argument.data(); }
+    sources::SourceTree source_tree(project.root());
+    Diagnostics         diagnostics;
+    core::Reporter      reporter(
+        diagnostics,
+        {.trace_enabled = false, .warning_as_error = false}
     );
+    core::Context   context(project.root() / "bld" / "dbg");
+    build::Compiler compiler(source_tree, reporter, context);
+    bool const      success = compiler.compile(MAIN_SOURCE_FILE);
 
-    int const exit_code =
-        run(program_output,
-            compiler_output,
-            static_cast<int>(argument_pointers.size()),
-            argument_pointers.data());
+    CHECK(success == (expected_compilation == Compilation::SUCCESS));
+    REQUIRE(diagnostics.messages.size() == expected_output.size());
 
-    std::vector<CompilerOutput> const actual_output =
-        parseCompilerOutput(compiler_output.str(), project.getSourcePaths());
-    std::vector const expected_output_vector(expected_output);
-    bool const        expected_success = expected_compilation == Compilation::SUCCESS;
+    for (auto const& [expected, actual] :
+         std::views::zip(expected_output, diagnostics.messages))
+    {
+        INFO("Expected diagnostic: " << expected);
+        INFO("Actual ID: " << actual.id);
 
-    CAPTURE(program_output.str(), compiler_output.str());
-    CHECK((exit_code == EXIT_SUCCESS) == expected_success);
-    CHECK(actual_output == expected_output_vector);
+        if (!actual.annotations.empty())
+        {
+            INFO("Actual message: " << actual.annotations.front().message);
+        }
+
+        CHECK(expected.matches(actual, source_tree));
+    }
 }
 
 void ance::test::checkSource(SourceTest const& test)

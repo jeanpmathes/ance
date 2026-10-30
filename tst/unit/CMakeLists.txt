@@ -4,6 +4,7 @@ target_link_libraries(ance_unit_tests PRIVATE
         Catch2::Catch2WithMain)
 
 add_subdirectory(ance)
+add_subdirectory(utilities)
 
 include(Catch)
 catch_discover_tests(ance_unit_tests

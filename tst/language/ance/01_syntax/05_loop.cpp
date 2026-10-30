@@ -1,6 +1,8 @@
-#include "SourceTest.h"
-
 #include <catch2/catch_test_macros.hpp>
+
+#include "SourceTest.h"
+#include "ance/bbt/Diagnostics.h"
+#include "ance/cet/Diagnostics.h"
 
 namespace ance
 {
@@ -45,13 +47,18 @@ namespace ance
 
                 .expected_compilation = test::Compilation::SUCCESS,
                 .expected_output      = {
-                    {.level    = core::Reporter::Level::INFO,
-                          .content  = "A",
-                          .location = {}},
-                    {.level    = core::Reporter::Level::INFO,
-                          .content  = "B",
-                          .location = {}},
-                    {.level = core::Reporter::Level::INFO, .content = "C", .location = {}}
+                    {.level      = core::DiagnosticLevel::INFO,
+                          .diagnostic = cet::diagnostics::Log,
+                          .parameters = test::parameters(std::string {"A"}),
+                          .location   = {}},
+                    {.level      = core::DiagnosticLevel::INFO,
+                          .diagnostic = cet::diagnostics::Log,
+                          .parameters = test::parameters(std::string {"B"}),
+                          .location   = {}},
+                    {.level      = core::DiagnosticLevel::INFO,
+                          .diagnostic = cet::diagnostics::Log,
+                          .parameters = test::parameters(std::string {"C"}),
+                          .location   = {}}
                 }
             }
         );
@@ -69,12 +76,13 @@ namespace ance
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level    = core::Reporter::Level::ERROR,
-                          .content  = "Break statement outside of loop",
-                          .location = test::SourceLocation {
-                              .relative_path = test::MAIN_SOURCE_FILE,
-                              .line          = 3,
-                              .column        = 5
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = bbt::diagnostics::BreakOutsideLoop,
+                          .parameters = test::parameters(),
+                          .location   = test::SourceLocation {
+                                .relative_path = test::MAIN_SOURCE_FILE,
+                                .line          = 3,
+                                .column        = 5
                      }}
                 }
             }
@@ -93,12 +101,13 @@ namespace ance
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level    = core::Reporter::Level::ERROR,
-                          .content  = "Continue statement outside of loop",
-                          .location = test::SourceLocation {
-                              .relative_path = test::MAIN_SOURCE_FILE,
-                              .line          = 3,
-                              .column        = 5
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = bbt::diagnostics::ContinueOutsideLoop,
+                          .parameters = test::parameters(),
+                          .location   = test::SourceLocation {
+                                .relative_path = test::MAIN_SOURCE_FILE,
+                                .line          = 3,
+                                .column        = 5
                      }}
                 }
             }
@@ -129,8 +138,9 @@ public endless ()
 
                 .expected_compilation = test::Compilation::SUCCESS,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::WARNING,
-                          .content = "Unreachable code",
+                    {.level      = core::DiagnosticLevel::WARNING,
+                          .diagnostic = bbt::diagnostics::UnreachableCode,
+                          .parameters = test::parameters(),
                           .location =
                               test::SourceLocation::inPosition("endless_loop.nc", 6, 5)}
                 }

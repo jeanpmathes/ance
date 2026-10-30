@@ -1,6 +1,8 @@
-#include "SourceTest.h"
-
 #include <catch2/catch_test_macros.hpp>
+
+#include "SourceTest.h"
+#include "ance/ast/Diagnostics.h"
+#include "ance/cet/Diagnostics.h"
 
 namespace ance
 {
@@ -61,15 +63,18 @@ namespace ance
 
                 .expected_compilation = test::Compilation::SUCCESS,
                 .expected_output      = {
-                    {.level    = core::Reporter::Level::INFO,
-                          .content  = "OK",
-                          .location = {}},
-                    {.level    = core::Reporter::Level::INFO,
-                          .content  = "OK",
-                          .location = {}},
-                    {.level    = core::Reporter::Level::INFO,
-                          .content  = "OK",
-                          .location = {}}
+                    {.level      = core::DiagnosticLevel::INFO,
+                          .diagnostic = cet::diagnostics::Log,
+                          .parameters = test::parameters(std::string {"OK"}),
+                          .location   = {}},
+                    {.level      = core::DiagnosticLevel::INFO,
+                          .diagnostic = cet::diagnostics::Log,
+                          .parameters = test::parameters(std::string {"OK"}),
+                          .location   = {}},
+                    {.level      = core::DiagnosticLevel::INFO,
+                          .diagnostic = cet::diagnostics::Log,
+                          .parameters = test::parameters(std::string {"OK"}),
+                          .location   = {}}
                 }
             }
         );
@@ -96,9 +101,10 @@ namespace ance
 
                 .expected_compilation = test::Compilation::SUCCESS,
                 .expected_output      = {
-                    {.level    = core::Reporter::Level::INFO,
-                          .content  = "OK",
-                          .location = {}}
+                    {.level      = core::DiagnosticLevel::INFO,
+                          .diagnostic = cet::diagnostics::Log,
+                          .parameters = test::parameters(std::string {"OK"}),
+                          .location   = {}}
                 }
             }
         );
@@ -117,8 +123,10 @@ namespace ance
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::ERROR,
-                          .content = "Expected type 'Bool' but got 'Size'",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::UnexpectedType,
+                          .parameters =
+                              test::parameters(std::string {"'Size'"}, std::string {"'Bool'"}),
                           .location =
                               test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 8)}
                 }
@@ -155,9 +163,9 @@ namespace ance
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level = core::Reporter::Level::ERROR,
-                          .content =
-                              "Unexpected token ';', check it and previous tokens for errors",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = ast::diagnostics::UnexpectedToken,
+                          .parameters = test::parameters(std::string {";"}),
                           .location =
                               test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 34)}
                 }
@@ -177,8 +185,10 @@ namespace ance
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::ERROR,
-                          .content = "Could not find common type for types 'Size' and 'Bool'",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::NoCommonType,
+                          .parameters =
+                              test::parameters(std::string {"'Size'"}, std::string {"'Bool'"}),
                           .location =
                               test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 20)}
                 }

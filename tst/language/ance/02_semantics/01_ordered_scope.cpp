@@ -1,6 +1,7 @@
-#include "SourceTest.h"
-
 #include <catch2/catch_test_macros.hpp>
+
+#include "SourceTest.h"
+#include "ance/cet/Diagnostics.h"
 
 namespace ance
 {
@@ -36,7 +37,9 @@ namespace ance
 
                 .expected_compilation = test::Compilation::SUCCESS,
                 .expected_output      = {
-                    {.level = core::Reporter::Level::INFO, .content = "value"}
+                    {.level      = core::DiagnosticLevel::INFO,
+                          .diagnostic = cet::diagnostics::Log,
+                          .parameters = test::parameters(std::string {"value"})}
                 }
             }
         );
@@ -56,8 +59,11 @@ namespace ance
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::ERROR,
-                          .content = "Cannot resolve name 'x'",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::UnresolvedName,
+                          .parameters = test::parameters(
+                         core::Identifier::make("x", core::Location::nowhere())
+                     ),
                           .location =
                               test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 13)}
                 }
@@ -110,11 +116,14 @@ namespace ance
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level = core::Reporter::Level::INFO, .content = "outer"},
-                    {.level = core::Reporter::Level::ERROR,
-                          .content =
-                              "Declaring 'x' in this scope would block previous access to it "
-                                   "outside of the scope",
+                    {.level      = core::DiagnosticLevel::INFO,
+                          .diagnostic = cet::diagnostics::Log,
+                          .parameters = test::parameters(std::string {"outer"})},
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::LateShadowing,
+                          .parameters = test::parameters(
+                         core::Identifier::make("x", core::Location::nowhere())
+                     ),
                           .location =
                               test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 8, 9)}
                 }
@@ -156,10 +165,20 @@ namespace ance
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::ERROR,
-                          .content = "Cannot resolve name 'x'",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::UnresolvedName,
+                          .parameters = test::parameters(
+                         core::Identifier::make("x", core::Location::nowhere())
+                     ),
                           .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 7, 13)}
+                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 7, 13),
+                          .annotations = {
+                         {.parameters = test::parameters(
+                              core::Identifier::make("x", core::Location::nowhere())
+                          ),
+                               .location = test::SourceLocation::
+                                   inPosition(test::MAIN_SOURCE_FILE, 5, 11)}
+                     }}
                 }
             }
         );
@@ -181,9 +200,11 @@ namespace ance
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level = core::Reporter::Level::ERROR,
-                          .content =
-                              "Cannot erase 'x' because it is declared in an outer scope",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::CannotEraseOuterName,
+                          .parameters = test::parameters(
+                         core::Identifier::make("x", core::Location::nowhere())
+                     ),
                           .location =
                               test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 6, 15)}
                 }
@@ -214,10 +235,25 @@ namespace ance
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::ERROR,
-                          .content = "Cannot resolve name 'x'",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::UnresolvedName,
+                          .parameters = test::parameters(
+                         core::Identifier::make("x", core::Location::nowhere())
+                     ),
                           .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 9, 17)}
+                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 9, 17),
+                          .annotations = {
+                         {.parameters = test::parameters(
+                              core::Identifier::make("x", core::Location::nowhere())
+                          ),
+                               .location = test::SourceLocation::
+                                   inPosition(test::MAIN_SOURCE_FILE, 6, 13)},
+                         {.parameters = test::parameters(
+                              core::Identifier::make("x", core::Location::nowhere())
+                          ),
+                               .location = test::SourceLocation::
+                                   inPosition(test::MAIN_SOURCE_FILE, 7, 15)}
+                     }}
                 }
             }
         );

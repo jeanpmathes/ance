@@ -61,7 +61,7 @@ ance::utility::Optional<T>::Optional(OtherT&& value) : has_value_(true)
 }
 
 template<ance::utility::Moveable T>
-ance::utility::Optional<T>::Optional(Optional<T> const& optional)
+ance::utility::Optional<T>::Optional(Optional const& optional)
     requires ConstCopyable<T>
     : has_value_(optional.has_value_)
 {
@@ -69,7 +69,7 @@ ance::utility::Optional<T>::Optional(Optional<T> const& optional)
 }
 
 template<ance::utility::Moveable T>
-ance::utility::Optional<T>::Optional(Optional<T>& optional)
+ance::utility::Optional<T>::Optional(Optional& optional)
     requires(!ConstCopyable<T> and Copyable<T>)
     : has_value_(optional.has_value_)
 {
@@ -77,7 +77,8 @@ ance::utility::Optional<T>::Optional(Optional<T>& optional)
 }
 
 template<ance::utility::Moveable T>
-ance::utility::Optional<T>::Optional(Optional<T>&& optional) noexcept : has_value_(optional.has_value_)
+ance::utility::Optional<T>::Optional(Optional&& optional) noexcept
+    : has_value_(optional.has_value_)
 {
     if (has_value_)
     {
@@ -119,7 +120,7 @@ ance::utility::Optional<T>::Optional(Optional<OtherT>&& optional) : has_value_(o
 }
 
 template<ance::utility::Moveable T>
-ance::utility::Optional<T>& ance::utility::Optional<T>::operator=(Optional<T> optional)
+ance::utility::Optional<T>& ance::utility::Optional<T>::operator=(Optional optional)
     requires Copyable<T>
 {
     if (has_value_) std::destroy_at(std::launder(reinterpret_cast<T*>(storage_.data())));
@@ -131,7 +132,9 @@ ance::utility::Optional<T>& ance::utility::Optional<T>::operator=(Optional<T> op
 }
 
 template<ance::utility::Moveable T>
-ance::utility::Optional<T>& ance::utility::Optional<T>::operator=(Optional<T>&& optional) noexcept
+ance::utility::Optional<T>& ance::utility::Optional<T>::operator=(
+    Optional&& optional
+) noexcept
     requires(!Copyable<T>)
 {
     if (has_value_) std::destroy_at(std::launder(reinterpret_cast<T*>(storage_.data())));

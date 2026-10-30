@@ -1,6 +1,7 @@
-#include "SourceTest.h"
-
 #include <catch2/catch_test_macros.hpp>
+
+#include "SourceTest.h"
+#include "ance/cet/Diagnostics.h"
 
 namespace ance
 {
@@ -56,8 +57,10 @@ public value: Size := true;
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level    = core::Reporter::Level::ERROR,
-                          .content  = "Expected type 'Size' but got 'Bool'",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::UnexpectedType,
+                          .parameters =
+                              test::parameters(std::string {"'Bool'"}, std::string {"'Size'"}),
                           .location = test::SourceLocation::inPosition("declaration.nc", 2, 1)}
                 }
             }
@@ -143,8 +146,9 @@ public value: Size := 1;
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::ERROR,
-                          .content = "Can only store to variable reference values",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::StoreToNonVariable,
+                          .parameters = test::parameters(),
                           .location =
                               test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 5, 5)}
                 }
@@ -174,8 +178,11 @@ public value: Size := value;
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::ERROR,
-                          .content = "Cannot resolve name 'value'",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::UnresolvedName,
+                          .parameters = test::parameters(
+                         core::Identifier::make("value", core::Location::nowhere())
+                     ),
                           .location =
                               test::SourceLocation::inPosition("declaration.nc", 2, 23)}
                 }
@@ -205,8 +212,10 @@ public value: 12 := 42;
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::ERROR,
-                          .content = "Expected type 'Type' but got 'Size'",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::UnexpectedType,
+                          .parameters =
+                              test::parameters(std::string {"'Size'"}, std::string {"'Type'"}),
                           .location =
                               test::SourceLocation::inPosition("declaration.nc", 2, 15)}
                 }

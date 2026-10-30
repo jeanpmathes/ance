@@ -1,6 +1,9 @@
-#include "SourceTest.h"
-
 #include <catch2/catch_test_macros.hpp>
+
+#include "SourceTest.h"
+#include "ance/bbt/Diagnostics.h"
+#include "ance/cet/Diagnostics.h"
+#include "ance/est/Diagnostics.h"
 
 namespace ance
 {
@@ -64,8 +67,9 @@ public f ()
 
                 .expected_compilation = test::Compilation::SUCCESS,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::WARNING,
-                          .content = "The explicit unit literal return value can be omitted",
+                    {.level      = core::DiagnosticLevel::WARNING,
+                          .diagnostic = est::diagnostics::RedundantUnitReturn,
+                          .parameters = test::parameters(),
                           .location =
                               test::SourceLocation::inPosition("declaration.nc", 4, 12)}
                 }
@@ -129,8 +133,9 @@ public f () : Size
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level    = core::Reporter::Level::ERROR,
-                          .content  = "Not all paths return a value",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = cet::diagnostics::MissingReturnValue,
+                          .parameters = test::parameters(),
                           .location = test::SourceLocation::inPosition("declaration.nc", 2, 1)}
                 }
             }
@@ -152,8 +157,9 @@ public f () : Size
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level   = core::Reporter::Level::ERROR,
-                          .content = "Return statement outside of function",
+                    {.level      = core::DiagnosticLevel::ERROR,
+                          .diagnostic = bbt::diagnostics::ReturnOutsideFunction,
+                          .parameters = test::parameters(),
                           .location =
                               test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 5)}
                 }
@@ -187,8 +193,9 @@ public f ()
 
                 .expected_compilation = test::Compilation::SUCCESS,
                 .expected_output      = {
-                    {.level    = core::Reporter::Level::WARNING,
-                          .content  = "Unreachable code",
+                    {.level      = core::DiagnosticLevel::WARNING,
+                          .diagnostic = bbt::diagnostics::UnreachableCode,
+                          .parameters = test::parameters(),
                           .location = test::SourceLocation::inPosition("declaration.nc", 5, 5)}
                 }
             }
@@ -225,9 +232,10 @@ public f (condition: Bool)
 
                 .expected_compilation = test::Compilation::SUCCESS,
                 .expected_output      = {
-                    {.level    = core::Reporter::Level::INFO,
-                          .content  = "OK",
-                          .location = {}}
+                    {.level      = core::DiagnosticLevel::INFO,
+                          .diagnostic = cet::diagnostics::Log,
+                          .parameters = test::parameters(std::string {"OK"}),
+                          .location   = {}}
                 }
             }
         );

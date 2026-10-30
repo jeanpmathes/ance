@@ -2,20 +2,15 @@
 
 #include <variant>
 
-#include "ance/core/Constants.h"
+#include <llvm/IR/Instruction.h>
+
+#include "Diagnostics.h"
+#include "Printer.h"
 
 #include "ance/ast/Node.h"
 #include "ance/ast/Parser.h"
-
+#include "ance/core/Constants.h"
 #include "ance/est/Node.h"
-#include "ance/est/Printer.h"
-
-#include <llvm/IR/Instruction.h>
-
-namespace
-{
-    auto prefix = "expander";
-}
 
 struct ance::est::Expander::Implementation
 {
@@ -47,12 +42,7 @@ struct ance::est::Expander::Implementation
                           utility::Owned<MatchCase>>
     {
       public:
-        using ast::Visitor<
-            utility::Owned<Declaration>,
-            Statements,
-            utility::Owned<Expression>,
-            utility::Owned<File>,
-            utility::Owned<MatchCase>>::visit;
+        using Visitor::visit;
 
         explicit AST(core::Reporter& reporter) : reporter_(reporter) {}
         ~AST() override = default;
@@ -419,8 +409,7 @@ struct ance::est::Expander::Implementation
                 << ", execution=" << variable_declaration.execution_modifier
                 << ", identifier=" << variable_declaration.identifier
                 << ", assigner=" << variable_declaration.assigner
-                << ", has_value=" << std::boolalpha
-                << variable_declaration.value.hasValue();
+                << ", has_value=" << variable_declaration.value.hasValue();
 
             utility::Owned<Expression> type = expand(*variable_declaration.type);
 
@@ -450,8 +439,7 @@ struct ance::est::Expander::Implementation
                 << ", execution=" << function_declaration.execution_modifier
                 << ", identifier=" << function_declaration.identifier
                 << ", count(parameters)=" << function_declaration.parameters.size()
-                << ", has_return_type=" << std::boolalpha
-                << function_declaration.return_type.hasValue();
+                << ", has_return_type=" << function_declaration.return_type.hasValue();
 
             utility::List<utility::Owned<Parameter>> parameters;
             for (auto const& parameter : function_declaration.parameters)
@@ -544,7 +532,7 @@ struct ance::est::Expander::Implementation
             trace("Bind", bind.location)
                 << ", identifier=" << bind.identifier
                 << ", variability=" << bind.variability << ", assigner=" << bind.assigner
-                << ", has_value=" << std::boolalpha << bind.value.hasValue();
+                << ", has_value=" << bind.value.hasValue();
 
             SBuilder builder(*this);
 
@@ -594,8 +582,8 @@ struct ance::est::Expander::Implementation
 
         Statements visit(ast::If const& if_statement) override
         {
-            trace("If", if_statement.location) << ", has_false_part=" << std::boolalpha
-                                               << if_statement.false_part.hasValue();
+            trace("If", if_statement.location)
+                << ", has_false_part=" << if_statement.false_part.hasValue();
 
             SBuilder builder(*this);
 
@@ -646,7 +634,7 @@ struct ance::est::Expander::Implementation
         Statements visit(ast::Return const& return_statement) override
         {
             trace("Return", return_statement.location)
-                << ", has_value=" << std::boolalpha << return_statement.value.hasValue();
+                << ", has_value=" << return_statement.value.hasValue();
 
             SBuilder builder(*this);
 
@@ -662,8 +650,11 @@ struct ance::est::Expander::Implementation
                     // todo: ideally, there would be an analysis layer after each phase
                     // todo: and one could then define patterns to look for so each inspection does not need a complete new visitor
 
-                    reporter_.warning(return_statement.value.value()->location)
-                        << "The explicit unit literal return value can be omitted";
+                    reporter_.warning(
+                        diagnostics::RedundantUnitReturn,
+                        return_statement.value.value()->location
+                    ) << "Explicit unit literal in return statement"
+                      << core::Reporter::Label() << "omit this unit literal";
                 }
             }
 
@@ -760,7 +751,7 @@ struct ance::est::Expander::Implementation
         utility::Owned<Expression> visit(ast::And const& and_expression) override
         {
             trace("And", and_expression.location)
-                << ", negated=" << std::boolalpha << and_expression.negated;
+                << ", negated=" << and_expression.negated;
 
             EBuilder builder(*this, and_expression.location);
 
@@ -804,8 +795,7 @@ struct ance::est::Expander::Implementation
 
         utility::Owned<Expression> visit(ast::Or const& or_expression) override
         {
-            trace("Or", or_expression.location)
-                << ", negated=" << std::boolalpha << or_expression.negated;
+            trace("Or", or_expression.location) << ", negated=" << or_expression.negated;
 
             EBuilder builder(*this, or_expression.location);
 
@@ -882,11 +872,9 @@ struct ance::est::Expander::Implementation
         {
             trace("Lambda", lambda.location)
                 << ", count(parameters)=" << lambda.parameters.size()
-                << ", has_return_type=" << std::boolalpha << lambda.return_type.hasValue()
-                << ", has_expression_body=" << std::boolalpha
-                << lambda.expression_body.hasValue()
-                << ", has_statement_body=" << std::boolalpha
-                << lambda.statement_body.hasValue();
+                << ", has_return_type=" << lambda.return_type.hasValue()
+                << ", has_expression_body=" << lambda.expression_body.hasValue()
+                << ", has_statement_body=" << lambda.statement_body.hasValue();
 
             utility::List<utility::Owned<Parameter>> parameters;
             for (auto const& parameter : lambda.parameters)
@@ -966,7 +954,7 @@ struct ance::est::Expander::Implementation
         {
             trace("BlockExpression", block_expression.location)
                 << ", count(statements)=" << block_expression.statements.size()
-                << ", has_result" << std::boolalpha << block_expression.result.hasValue();
+                << ", has_result" << block_expression.result.hasValue();
 
             SBuilder builder(*this);
 
@@ -1240,8 +1228,7 @@ struct ance::est::Expander::Implementation
         ) override
         {
             trace("ArrayConstructor", array_constructor.location)
-                << ", has_type=" << std::boolalpha
-                << array_constructor.element_type.hasValue()
+                << ", has_type=" << array_constructor.element_type.hasValue()
                 << ", count(elements)=" << array_constructor.elements.size();
 
             utility::Optional<utility::Owned<Expression>> element_type;
@@ -1303,9 +1290,12 @@ struct ance::est::Expander::Implementation
             core::Location const&  location
         )
         {
-            auto msg = reporter_.trace(prefix, core::Location::nowhere());
-            msg << "visit " << node_name << " " << location;
-            return msg;
+            auto message =
+                reporter_.trace(diagnostics::ExpandNode, core::Location::nowhere());
+
+            message << "visit " << node_name << " " << location;
+
+            return message;
         }
 
         core::Reporter& reporter_;
@@ -1318,7 +1308,7 @@ struct ance::est::Expander::Implementation
         std::filesystem::path const& file
     ) // todo: reduce duplication with below (template)
     {
-        reporter_.trace(prefix, core::Location::nowhere())
+        reporter_.trace(diagnostics::ExpandFileEnter, core::Location::nowhere())
             << "expand ordered file enter {file='" << file.string() << "'}";
 
         (void) source_tree_; //todo: use or remove
@@ -1328,7 +1318,7 @@ struct ance::est::Expander::Implementation
 
         if (!parsed.hasValue())
         {
-            reporter_.trace(prefix, core::Location::nowhere())
+            reporter_.trace(diagnostics::ExpandFileExit, core::Location::nowhere())
                 << "expand ordered file exit {file='" << file.string()
                 << "', status=no-parse}";
 
@@ -1345,14 +1335,14 @@ struct ance::est::Expander::Implementation
 
         if (reporter_.isFailed())
         {
-            reporter_.trace(prefix, core::Location::nowhere())
+            reporter_.trace(diagnostics::ExpandFileExit, core::Location::nowhere())
                 << "expand ordered file exit {file='" << file.string()
                 << "', status=fail}";
 
             return std::nullopt;
         }
 
-        reporter_.trace(prefix, core::Location::nowhere())
+        reporter_.trace(diagnostics::ExpandFileExit, core::Location::nowhere())
             << "expand ordered file exit {file='" << file.string() << "', status=ok}";
 
         return block;
@@ -1362,14 +1352,14 @@ struct ance::est::Expander::Implementation
         std::filesystem::path const& file
     )
     {
-        reporter_.trace(prefix, core::Location::nowhere())
+        reporter_.trace(diagnostics::ExpandFileEnter, core::Location::nowhere())
             << "expand unordered file enter {file='" << file.string() << "'}";
 
         utility::Optional<utility::Owned<ast::File>> parsed =
             parser_.parseUnorderedFile(file);
         if (!parsed.hasValue())
         {
-            reporter_.trace(prefix, core::Location::nowhere())
+            reporter_.trace(diagnostics::ExpandFileExit, core::Location::nowhere())
                 << "expand unordered file exit {file='" << file.string()
                 << "', status=no-parse}";
 
@@ -1383,14 +1373,14 @@ struct ance::est::Expander::Implementation
 
         if (reporter_.isFailed())
         {
-            reporter_.trace(prefix, core::Location::nowhere())
+            reporter_.trace(diagnostics::ExpandFileExit, core::Location::nowhere())
                 << "expand unordered file exit {file='" << file.string()
                 << "', status=fail}";
 
             return std::nullopt;
         }
 
-        reporter_.trace(prefix, core::Location::nowhere())
+        reporter_.trace(diagnostics::ExpandFileExit, core::Location::nowhere())
             << "expand unordered file exit {file='" << file.string() << "', status=ok}";
 
         return est;
@@ -1401,7 +1391,7 @@ struct ance::est::Expander::Implementation
         std::string const& id
     )
     {
-        reporter_.trace(prefix, core::Location::nowhere())
+        reporter_.trace(diagnostics::ExpandDeclarationEnter, core::Location::nowhere())
             << "expand declaration enter {id=" << id << ", code_size=" << code.size()
             << "}";
 
@@ -1409,7 +1399,7 @@ struct ance::est::Expander::Implementation
             parser_.parseDeclaration(code, id);
         if (!parsed.hasValue())
         {
-            reporter_.trace(prefix, core::Location::nowhere())
+            reporter_.trace(diagnostics::ExpandDeclarationExit, core::Location::nowhere())
                 << "expand declaration exit {id=" << id << ", status=no-parse}";
 
             return std::nullopt;
@@ -1422,13 +1412,13 @@ struct ance::est::Expander::Implementation
 
         if (reporter_.isFailed())
         {
-            reporter_.trace(prefix, core::Location::nowhere())
+            reporter_.trace(diagnostics::ExpandDeclarationExit, core::Location::nowhere())
                 << "expand declaration exit {id=" << id << ", status=fail}";
 
             return std::nullopt;
         }
 
-        reporter_.trace(prefix, core::Location::nowhere())
+        reporter_.trace(diagnostics::ExpandDeclarationExit, core::Location::nowhere())
             << "expand declaration exit {id=" << id << ", status=ok}";
 
         return declaration;

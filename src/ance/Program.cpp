@@ -6,8 +6,10 @@
 
 #include <boost/locale.hpp>
 
+#include "Diagnostics.h"
 #include "ance/Version.h"
 #include "ance/build/Compiler.h"
+#include "ance/core/PrintingDiagnosticSink.h"
 #include "ance/sources/SourceTree.h"
 
 namespace ance
@@ -33,7 +35,12 @@ namespace ance
             char**        argv
         )
         {
-            Arguments arguments;
+            Arguments                    arguments;
+            core::PrintingDiagnosticSink printing {out, false};
+            core::Reporter               reporter {
+                printing,
+                              {.trace_enabled = false, .warning_as_error = false}
+            };
 
             for (char const* const argument :
                  std::span(argv, static_cast<size_t>(argc)) | std::views::drop(1))
@@ -52,24 +59,23 @@ namespace ance
                 {
                     arguments.color_enabled = false;
                 }
-                else if (arg.starts_with("-"))
+                else if (arg.starts_with('-'))
                 {
-                    core::Reporter::print(
-                        out,
-                        "command",
-                        "Unknown command line argument: " + std::string(arg)
-                    );
+                    reporter.error(
+                        diagnostics::UnknownCliOption,
+                        core::Location::nowhere()
+                    ) << "Unknown command line argument: "
+                      << std::string(arg);
                     return std::nullopt;
                 }
                 else
                 {
                     if (arguments.input_file.hasValue())
                     {
-                        core::Reporter::print(
-                            out,
-                            "command",
-                            "Multiple input files provided"
-                        );
+                        reporter.error(
+                            diagnostics::MultipleInputFiles,
+                            core::Location::nowhere()
+                        ) << "Multiple input files provided";
                         return std::nullopt;
                     }
 
@@ -79,7 +85,8 @@ namespace ance
 
             if (!arguments.input_file.hasValue() && !arguments.print_version)
             {
-                core::Reporter::print(out, "command", "No input file provided");
+                reporter.error(diagnostics::MissingInputFile, core::Location::nowhere())
+                    << "No input file provided";
                 return std::nullopt;
             }
 
@@ -104,7 +111,15 @@ namespace ance
             std::filesystem::path file_path = arguments.input_file.value();
             if (!exists(file_path))
             {
-                core::Reporter::print(compiler_out, "input", "File does not exist");
+                core::PrintingDiagnosticSink printing {compiler_out, false};
+                core::Reporter               reporter {
+                    printing,
+                                  {.trace_enabled = false, .warning_as_error = false}
+                };
+                reporter.error(
+                    diagnostics::InputFileDoesNotExist,
+                    core::Location::nowhere()
+                ) << "File does not exist";
                 return EXIT_FAILURE;
             }
 
@@ -117,13 +132,17 @@ namespace ance
             std::filesystem::path const debug_path = output_path / "dbg";
             create_directories(debug_path);
 
-            sources::SourceTree source_tree {base_path};
-            core::Reporter      reporter {
+            sources::SourceTree          source_tree {base_path};
+            core::PrintingDiagnosticSink printing {
                 source_tree,
                 compiler_out,
-                     {.trace_enabled    = arguments.trace_enabled,
-                      .color_enabled    = arguments.color_enabled,
-                      .warning_as_error = false}
+                arguments.color_enabled
+            };
+            core::Reporter reporter {
+                printing,
+                {.trace_enabled = arguments.trace_enabled,
+                 .warning_as_error =
+                     false} // todo: add a way to set warning_as_error as true
             };
             core::Context context {debug_path};
 
@@ -396,7 +415,17 @@ int ance::run(
     }
     catch (std::exception const& e)
     {
-        core::Reporter::printCritical(compiler_out, e.what());
+        core::PrintingDiagnosticSink printing {compiler_out, false};
+        core::Reporter               reporter {
+            printing,
+                          {.trace_enabled = false, .warning_as_error = false}
+        };
+
+        reporter.error(
+            ance::diagnostics::InternalCompilerError,
+            core::Location::nowhere()
+        ) << std::string(e.what());
+
         return EXIT_FAILURE;
     }
 #endif

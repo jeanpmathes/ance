@@ -9,23 +9,16 @@
 #include <unordered_set>
 #include <vector>
 
-#include "ance/ast/Node.h"
-
-#include "ance/est/Expander.h"
-#include "ance/est/Node.h"
-
-#include "ance/bbt/ControlFlowAnalysis.h"
-#include "ance/bbt/Node.h"
-
+#include "ControlFlowAnalysis.h"
+#include "Diagnostics.h"
 #include "Grapher.h"
 #include "Printer.h"
 #include "Type.h"
 #include "Value.h"
-
-namespace
-{
-    auto prefix = "segmenter";
-}
+#include "ance/ast/Node.h"
+#include "ance/bbt/Node.h"
+#include "ance/est/Expander.h"
+#include "ance/est/Node.h"
 
 struct ance::bbt::Segmenter::Implementation
 {
@@ -442,30 +435,38 @@ struct ance::bbt::Segmenter::Implementation
 
         struct BlockOutput
         {
-            BaseBB const& block;
+            static constexpr bool diagnostic_parameter = true;
 
-            friend std::ostream& operator<<(std::ostream& os, BlockOutput const& self)
+            bool   created;
+            size_t index;
+            bool   has_code;
+
+            friend std::ostream& operator<<(std::ostream& out, BlockOutput const& self)
             {
-                os << "BB{";
+                out << "BB{";
 
-                if (self.block.isCreated())
+                if (self.created)
                 {
-                    os << "index=" << self.block.index();
+                    out << "index=" << self.index;
                 }
                 else
                 {
-                    os << "index=uncreated";
+                    out << "index=uncreated";
                 }
 
-                os << ", has_code=" << self.block.hasCode() << "}";
+                out << ", has_code=" << self.has_code << "}";
 
-                return os;
+                return out;
             }
         };
 
         [[nodiscard]] static BlockOutput block(BaseBB const& base_bb)
         {
-            return {base_bb};
+            return {
+                .created  = base_bb.isCreated(),
+                .index    = base_bb.isCreated() ? base_bb.index() : 0,
+                .has_code = base_bb.hasCode()
+            };
         }
 
         // ReSharper disable once CppMemberFunctionMayBeConst
@@ -474,10 +475,15 @@ struct ance::bbt::Segmenter::Implementation
             est::Declaration const& declaration
         )
         {
-            auto msg = reporter_.trace(prefix, core::Location::nowhere());
-            msg << "visit declaration " << declaration_name << " "
-                << declaration.location;
-            return msg;
+            auto message = reporter_.trace(
+                diagnostics::SegmentVisitDeclaration,
+                core::Location::nowhere()
+            );
+
+            message << "visit declaration " << declaration_name << " "
+                    << declaration.location;
+
+            return message;
         }
 
         // ReSharper disable once CppMemberFunctionMayBeConst
@@ -486,9 +492,14 @@ struct ance::bbt::Segmenter::Implementation
             est::Statement const&  statement
         )
         {
-            auto msg = reporter_.trace(prefix, core::Location::nowhere());
-            msg << "visit statement " << statement_name << " " << statement.location;
-            return msg;
+            auto message = reporter_.trace(
+                diagnostics::SegmentVisitStatement,
+                core::Location::nowhere()
+            );
+
+            message << "visit statement " << statement_name << " " << statement.location;
+
+            return message;
         }
 
         // ReSharper disable once CppMemberFunctionMayBeConst
@@ -497,9 +508,15 @@ struct ance::bbt::Segmenter::Implementation
             est::Expression const& expression
         )
         {
-            auto msg = reporter_.trace(prefix, core::Location::nowhere());
-            msg << "visit expression " << expression_name << " " << expression.location;
-            return msg;
+            auto message = reporter_.trace(
+                diagnostics::SegmentVisitExpression,
+                core::Location::nowhere()
+            );
+
+            message << "visit expression " << expression_name << " "
+                    << expression.location;
+
+            return message;
         }
 
         class Builder final
@@ -644,7 +661,7 @@ struct ance::bbt::Segmenter::Implementation
             std::string        id
         )
         {
-            reporter_.trace(prefix, core::Location::nowhere())
+            reporter_.trace(diagnostics::SegmentFlowEnter, core::Location::nowhere())
                 << "apply enter {id=" << id << ", is_function=" << is_function << "}";
 
             FlowState previous_state = std::move(state_);
@@ -684,8 +701,11 @@ struct ance::bbt::Segmenter::Implementation
                 basic_blocks.emplace_back(current.createBlock(basic_blocks.size() + 1));
                 converted.emplace_back(current);
 
-                reporter_.trace(prefix, core::Location::nowhere())
-                    << "apply create block " << block(current);
+                reporter_.trace(
+                    diagnostics::SegmentCreateBlock,
+                    core::Location::nowhere()
+                ) << "apply create block "
+                  << block(current);
 
                 for (auto& successor : current.successors())
                 {
@@ -703,7 +723,7 @@ struct ance::bbt::Segmenter::Implementation
                 utility::Owned<Link> link = current.createLink(basic_blocks);
                 basic_blocks[index]->link = std::move(link);
 
-                reporter_.trace(prefix, core::Location::nowhere())
+                reporter_.trace(diagnostics::SegmentCreateLink, core::Location::nowhere())
                     << "apply create link " << block(current);
             }
 
@@ -734,7 +754,7 @@ struct ance::bbt::Segmenter::Implementation
                 segmentable.location
             );
 
-            reporter_.trace(prefix, core::Location::nowhere())
+            reporter_.trace(diagnostics::SegmentFlowExit, core::Location::nowhere())
                 << "apply exit {flow_id=" << flow->id()
                 << ", count(block)=" << flow->blocks.size() << "}";
 
@@ -743,7 +763,7 @@ struct ance::bbt::Segmenter::Implementation
 
         std::reference_wrapper<BaseBB> simplify(std::reference_wrapper<BaseBB> entry)
         {
-            reporter_.trace(prefix, core::Location::nowhere())
+            reporter_.trace(diagnostics::SegmentSimplifyEnter, core::Location::nowhere())
                 << "simplify enter {entry=" << block(entry) << "}";
 
             for (auto& block : state_.bbs)
@@ -799,10 +819,14 @@ struct ance::bbt::Segmenter::Implementation
 
             if (has_unreachable_code)
             {
-                reporter_.warning(first_unreachable_location) << "Unreachable code";
+                reporter_.warning(
+                    diagnostics::UnreachableCode,
+                    first_unreachable_location
+                ) << "Unreachable code"
+                  << core::Reporter::Label() << "this code cannot be reached";
             }
 
-            reporter_.trace(prefix, core::Location::nowhere())
+            reporter_.trace(diagnostics::SegmentSimplifyExit, core::Location::nowhere())
                 << "simplify exit {entry=" << block(current_entry)
                 << ", count(reachable_blocks)=" << simplified.size() << "}";
 
@@ -895,8 +919,7 @@ struct ance::bbt::Segmenter::Implementation
                 << ", execution=" << variable_declaration.execution_modifier
                 << ", identifier=" << variable_declaration.identifier
                 << ", assigner=" << variable_declaration.assigner
-                << ", has_value=" << std::boolalpha
-                << variable_declaration.value.hasValue();
+                << ", has_value=" << variable_declaration.value.hasValue();
 
             Builder builder(*this);
 
@@ -1128,7 +1151,7 @@ struct ance::bbt::Segmenter::Implementation
 
             if (state_.loops.empty())
             {
-                reporter_.error(break_statement.location)
+                reporter_.error(diagnostics::BreakOutsideLoop, break_statement.location)
                     << "Break statement outside of loop";
 
                 return createEmptyResult();
@@ -1156,8 +1179,10 @@ struct ance::bbt::Segmenter::Implementation
 
             if (state_.loops.empty())
             {
-                reporter_.error(continue_statement.location)
-                    << "Continue statement outside of loop";
+                reporter_.error(
+                    diagnostics::ContinueOutsideLoop,
+                    continue_statement.location
+                ) << "Continue statement outside of loop";
 
                 return createEmptyResult();
             }
@@ -1239,12 +1264,14 @@ struct ance::bbt::Segmenter::Implementation
         Result visit(est::Return const& return_statement) override
         {
             trace("Return", return_statement)
-                << ", has_value=" << std::boolalpha << return_statement.value.hasValue();
+                << ", has_value=" << return_statement.value.hasValue();
 
             if (!state_.is_function)
             {
-                reporter_.error(return_statement.location)
-                    << "Return statement outside of function";
+                reporter_.error(
+                    diagnostics::ReturnOutsideFunction,
+                    return_statement.location
+                ) << "Return statement outside of function";
             }
 
             Builder builder(*this);
@@ -1278,7 +1305,7 @@ struct ance::bbt::Segmenter::Implementation
         {
             trace("Bind", bind)
                 << ", identifier=" << bind.identifier << ", assigner=" << bind.assigner
-                << ", has_value=" << std::boolalpha << bind.value.hasValue();
+                << ", has_value=" << bind.value.hasValue();
 
             Builder builder(*this);
 
@@ -1674,8 +1701,7 @@ struct ance::bbt::Segmenter::Implementation
 
         Result visit(est::BoolLiteral const& bool_literal) override
         {
-            trace("BoolLiteral", bool_literal)
-                << ", value=" << std::boolalpha << bool_literal.value;
+            trace("BoolLiteral", bool_literal) << ", value=" << bool_literal.value;
 
             Builder builder(*this);
 
@@ -1995,8 +2021,7 @@ struct ance::bbt::Segmenter::Implementation
         Result visit(est::ArrayConstructor const& array_constructor) override
         {
             trace("ArrayConstructor", array_constructor)
-                << ", has_type=" << std::boolalpha
-                << array_constructor.element_type.hasValue()
+                << ", has_type=" << array_constructor.element_type.hasValue()
                 << ", count(elements)=" << array_constructor.elements.size();
 
             Builder builder(*this);
@@ -2089,7 +2114,7 @@ struct ance::bbt::Segmenter::Implementation
         std::filesystem::path const& file
     ) // todo: reduce duplication with below (templates)
     {
-        reporter_.trace(prefix, core::Location::project())
+        reporter_.trace(diagnostics::SegmentOrderedFileEnter, core::Location::project())
             << "segment ordered file enter {file='" << file.string() << "'}";
 
         (void) source_tree_; // todo: use or remove
@@ -2098,9 +2123,11 @@ struct ance::bbt::Segmenter::Implementation
             expander_.expandOrderedFile(file);
         if (!expanded.hasValue())
         {
-            reporter_.trace(prefix, core::Location::project())
-                << "segment ordered file exit {file='" << file.string()
-                << "', status=no-expand}";
+            reporter_.trace(
+                diagnostics::SegmentOrderedFileExit,
+                core::Location::project()
+            ) << "segment ordered file exit {file='"
+              << file.string() << "', status=no-expand}";
 
             return std::nullopt;
         }
@@ -2114,14 +2141,16 @@ struct ance::bbt::Segmenter::Implementation
 
         if (reporter_.isFailed())
         {
-            reporter_.trace(prefix, core::Location::project())
-                << "segment ordered file exit {file='" << file.string()
-                << "', status=fail}";
+            reporter_.trace(
+                diagnostics::SegmentOrderedFileExit,
+                core::Location::project()
+            ) << "segment ordered file exit {file='"
+              << file.string() << "', status=fail}";
 
             return std::nullopt;
         }
 
-        reporter_.trace(prefix, core::Location::project())
+        reporter_.trace(diagnostics::SegmentOrderedFileExit, core::Location::project())
             << "segment ordered file exit {file='" << file.string() << "', status=ok}";
 
         return flow;
@@ -2131,16 +2160,18 @@ struct ance::bbt::Segmenter::Implementation
         std::filesystem::path const& file
     )
     {
-        reporter_.trace(prefix, core::Location::project())
+        reporter_.trace(diagnostics::SegmentUnorderedFileEnter, core::Location::project())
             << "segment unordered file enter {file='" << file.string() << "'}";
 
         utility::Optional<utility::Owned<est::File>> expanded =
             expander_.expandUnorderedFile(file);
         if (!expanded.hasValue())
         {
-            reporter_.trace(prefix, core::Location::project())
-                << "segment unordered file exit {file='" << file.string()
-                << "', status=no-expand}";
+            reporter_.trace(
+                diagnostics::SegmentUnorderedFileExit,
+                core::Location::project()
+            ) << "segment unordered file exit {file='"
+              << file.string() << "', status=no-expand}";
 
             return std::nullopt;
         }
@@ -2154,14 +2185,16 @@ struct ance::bbt::Segmenter::Implementation
 
         if (reporter_.isFailed())
         {
-            reporter_.trace(prefix, core::Location::project())
-                << "segment unordered file exit {file='" << file.string()
-                << "', status=fail}";
+            reporter_.trace(
+                diagnostics::SegmentUnorderedFileExit,
+                core::Location::project()
+            ) << "segment unordered file exit {file='"
+              << file.string() << "', status=fail}";
 
             return std::nullopt;
         }
 
-        reporter_.trace(prefix, core::Location::project())
+        reporter_.trace(diagnostics::SegmentUnorderedFileExit, core::Location::project())
             << "segment unordered file exit {file='" << file.string() << "', status=ok}";
 
         return flows;
@@ -2172,15 +2205,18 @@ struct ance::bbt::Segmenter::Implementation
         std::string const& id
     )
     {
-        reporter_.trace(prefix, core::Location::project())
+        reporter_.trace(diagnostics::SegmentDeclarationEnter, core::Location::project())
             << "segment declaration enter {id=" << id << "}";
 
         utility::Optional<utility::Owned<est::Declaration>> expanded =
             expander_.expandDeclaration(code, id);
         if (!expanded.hasValue())
         {
-            reporter_.trace(prefix, core::Location::project())
-                << "segment declaration exit {id=" << id << ", status=no-expand}";
+            reporter_.trace(
+                diagnostics::SegmentDeclarationExit,
+                core::Location::project()
+            ) << "segment declaration exit {id="
+              << id << ", status=no-expand}";
 
             return std::nullopt;
         }
@@ -2195,13 +2231,16 @@ struct ance::bbt::Segmenter::Implementation
 
         if (reporter_.isFailed())
         {
-            reporter_.trace(prefix, core::Location::project())
-                << "segment declaration exit {id=" << id << ", status=fail}";
+            reporter_.trace(
+                diagnostics::SegmentDeclarationExit,
+                core::Location::project()
+            ) << "segment declaration exit {id="
+              << id << ", status=fail}";
 
             return std::nullopt;
         }
 
-        reporter_.trace(prefix, core::Location::project())
+        reporter_.trace(diagnostics::SegmentDeclarationExit, core::Location::project())
             << "segment declaration exit {id=" << id << ", status=ok}";
 
         return flow;

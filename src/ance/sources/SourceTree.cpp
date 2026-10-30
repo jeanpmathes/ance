@@ -20,3 +20,10 @@ ance::sources::SourceFile& ance::sources::SourceTree::getFile(size_t const index
 {
     return *source_files_[index];
 }
+
+ance::sources::SourceFile const& ance::sources::SourceTree::getFile(
+    size_t const index
+) const
+{
+    return *source_files_[index];
+}
