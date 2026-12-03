@@ -34,6 +34,9 @@ message(STATUS "Found Boost ${Boost_VERSION}")
 find_package(ICU REQUIRED COMPONENTS data i18n io tu uc)
 message(STATUS "Found ICU ${ICU_VERSION}")
 
+find_package(inja CONFIG REQUIRED)
+message(STATUS "Found inja ${inja_VERSION}")
+
 if (BUILD_TESTING)
     find_package(Catch2 3 CONFIG REQUIRED)
     message(STATUS "Found Catch2 ${Catch2_VERSION}")

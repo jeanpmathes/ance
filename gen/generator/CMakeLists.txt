@@ -17,6 +17,10 @@ target_include_directories(ance_generator PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
-target_link_libraries(ance_generator PRIVATE ance::build_options)
+target_link_libraries(ance_generator PRIVATE ance::build_options pantor::inja)
+
+target_compile_definitions(ance_generator PRIVATE
+        ANCE_TREE_TEMPLATE_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/tree/templates"
+)
 
 set(ANCE_GENERATED_INCLUDE_DIR "${PROJECT_BINARY_DIR}/generated_src" CACHE INTERNAL "Generated include directory")

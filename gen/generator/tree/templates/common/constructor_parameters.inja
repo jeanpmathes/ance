@@ -1,0 +1,8 @@
+{% if node.base_node_index != null %}
+    {% for member in node.members %}
+{{ member.type }} {{ parameter_qualifier(member) }} initial_{{ member.name }},
+    {% endfor %}
+{% endif %}
+{% for member in root.members %}
+{% if not loop.is_first %}, {% endif %}{{ member.type }} {{ parameter_qualifier(member) }} initial_{{ member.name }}
+{% endfor %}

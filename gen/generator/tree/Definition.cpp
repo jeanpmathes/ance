@@ -1,34 +1,22 @@
-#include "tree/Definition.h"
-
-#include "tree/Emitter.h"
-#include "tree/Model.h"
+#include "Definition.h"
 
 #include <filesystem>
 #include <fstream>
+#include <functional>
+#include <ostream>
 #include <stdexcept>
 #include <utility>
 
+#include "Emitter.h"
+#include "Model.h"
+
 namespace
 {
-    void writeIfDifferent(
-        std::filesystem::path const& file_path,
-        std::string const&           content
+    void writeFile(
+        std::filesystem::path const&              file_path,
+        std::function<void(std::ostream&)> const& emit
     )
     {
-        std::ifstream input_file(file_path);
-        if (input_file.is_open())
-        {
-            std::string const existing_content(
-                (std::istreambuf_iterator(input_file)),
-                std::istreambuf_iterator<char>()
-            );
-
-            if (existing_content == content)
-            {
-                return;
-            }
-        }
-
         std::ofstream output_file(file_path, std::ios::trunc);
         if (!output_file.is_open())
         {
@@ -37,7 +25,7 @@ namespace
             );
         }
 
-        output_file << content;
+        emit(output_file);
     }
 }
 
@@ -188,11 +176,16 @@ namespace tree
         std::filesystem::path const output_directory = output_root / directory_;
         std::filesystem::create_directories(output_directory);
 
-        std::filesystem::path const header_path = output_directory / "Node.h";
-        writeIfDifferent(header_path, generateHeader(model));
+        writeFile(output_directory / "Node.h", [&model](std::ostream& output) {
+            emitHeader(model, output);
+        });
 
         std::string const header_include = (directory_ / "Node.h").generic_string();
-        std::filesystem::path const source_path = output_directory / "Node.generated.cpp";
-        writeIfDifferent(source_path, generateSource(model, header_include));
+        writeFile(
+            output_directory / "Node.generated.cpp",
+            [&model, &header_include](std::ostream& output) {
+                emitSource(model, header_include, output);
+            }
+        );
     }
 }

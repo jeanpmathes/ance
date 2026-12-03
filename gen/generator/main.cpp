@@ -1,10 +1,11 @@
-#include "Definition.h"
-#include "DefinitionRegistry.h"
-
 #include <algorithm>
 #include <cstdlib>
+#include <exception>
 #include <filesystem>
 #include <iostream>
+
+#include "Definition.h"
+#include "DefinitionRegistry.h"
 
 int main(int const argc, char* argv[])
 {
@@ -16,12 +17,20 @@ int main(int const argc, char* argv[])
 
     std::filesystem::path const output_root = argv[1];
 
-    std::ranges::for_each(
-        DefinitionRegistry::getDefinitions(),
-        [&output_root](Definition const* const definition) {
-            definition->generate(output_root);
-        }
-    );
+    try
+    {
+        std::ranges::for_each(
+            DefinitionRegistry::getDefinitions(),
+            [&output_root](Definition const* const definition) {
+                definition->generate(output_root);
+            }
+        );
+    }
+    catch (std::exception const& exception)
+    {
+        std::cerr << "Error: " << exception.what() << "\n";
+        return EXIT_FAILURE;
+    }
 
     return EXIT_SUCCESS;
 }

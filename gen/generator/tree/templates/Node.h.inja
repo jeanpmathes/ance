@@ -1,0 +1,37 @@
+#ifndef ANCE_{{ upper(name) }}_NODE_H
+#define ANCE_{{ upper(name) }}_NODE_H
+
+{% for include in standard_includes %}
+#include <{{ include }}>
+{% endfor %}
+
+{% for include in project_includes %}
+#include "{{ include }}"
+{% endfor %}
+
+{% set root = at(nodes, 0) %}
+namespace ance::{{ name }}
+{
+    template<
+        {% for category in categories %}
+            {% if not loop.is_first %}, {% endif %}typename {{ category.name }}Result = void
+        {% endfor %}
+        {% for node_index in top_level_node_indices %}
+            {% set node = at(nodes, node_index) %}
+            {% if not loop.is_first or length(categories) > 0 %}, {% endif %}typename {{ node.name }}Result = void
+        {% endfor %}
+    >
+    class Visitor;
+
+    template<typename Result = void>
+    class DirectVisitor;
+
+    template<typename Result = void>
+    class TraversingVisitor;
+
+{% include "h/nodes.inja" %}
+
+{% include "h/visitor.inja" %}
+}
+
+#endif

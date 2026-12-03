@@ -1,13 +1,29 @@
-#include "tree/Model.h"
+#include "Model.h"
 
-#include "utility/Strings.h"
-
+#include <sstream>
 #include <stdexcept>
 #include <utility>
 #include <variant>
 
+#include "utility/Strings.h"
+
 namespace
 {
+    std::vector<std::string> splitLines(std::string const& text)
+    {
+        std::vector<std::string> lines;
+
+        std::istringstream stream(text);
+        std::string        line;
+
+        while (std::getline(stream, line))
+        {
+            lines.push_back(line);
+        }
+
+        return lines;
+    }
+
     tree::Member convertAttributeMember(
         tree::Definition::AttributeDefinition const& definition,
         tree::Model&                                 model
@@ -18,112 +34,112 @@ namespace
             case tree::Definition::AttributeType::ACCESS_MODIFIER:
                 model.project_includes.insert("ance/core/AccessModifier.h");
                 return {
-                    .name      = definition.name,
-                    .type      = "core::AccessModifier",
-                    .semantics = tree::MemberSemantics::VALUE_COPY
+                    .name     = definition.name,
+                    .type     = "core::AccessModifier",
+                    .transfer = tree::Transfer::COPY_TRIVIAL
                 };
 
             case tree::Definition::AttributeType::EXECUTION_MODIFIER:
                 model.project_includes.insert("ance/core/ExecutionModifier.h");
                 return {
-                    .name      = definition.name,
-                    .type      = "core::ExecutionModifier",
-                    .semantics = tree::MemberSemantics::VALUE_COPY
+                    .name     = definition.name,
+                    .type     = "core::ExecutionModifier",
+                    .transfer = tree::Transfer::COPY_TRIVIAL
                 };
 
             case tree::Definition::AttributeType::IDENTIFIER:
                 model.project_includes.insert("ance/core/Identifier.h");
                 return {
-                    .name      = definition.name,
-                    .type      = "core::Identifier",
-                    .semantics = tree::MemberSemantics::VALUE_MOVE
+                    .name     = definition.name,
+                    .type     = "core::Identifier",
+                    .transfer = tree::Transfer::MOVE
                 };
 
             case tree::Definition::AttributeType::ASSIGNER:
                 model.project_includes.insert("ance/core/Assigner.h");
                 return {
-                    .name      = definition.name,
-                    .type      = "core::Assigner",
-                    .semantics = tree::MemberSemantics::VALUE_COPY
+                    .name     = definition.name,
+                    .type     = "core::Assigner",
+                    .transfer = tree::Transfer::COPY_TRIVIAL
                 };
 
             case tree::Definition::AttributeType::LOCATION:
                 model.project_includes.insert("ance/core/Location.h");
                 return {
-                    .name      = definition.name,
-                    .type      = "core::Location",
-                    .semantics = tree::MemberSemantics::VALUE_COPY
+                    .name     = definition.name,
+                    .type     = "core::Location",
+                    .transfer = tree::Transfer::COPY
                 };
 
             case tree::Definition::AttributeType::STRING:
-                model.standard_includes.insert("<string>");
+                model.standard_includes.insert("string");
                 return {
-                    .name      = definition.name,
-                    .type      = "std::string",
-                    .semantics = tree::MemberSemantics::VALUE_MOVE
+                    .name     = definition.name,
+                    .type     = "std::string",
+                    .transfer = tree::Transfer::MOVE
                 };
 
             case tree::Definition::AttributeType::BOOL:
                 return {
-                    .name      = definition.name,
-                    .type      = "bool",
-                    .semantics = tree::MemberSemantics::VALUE_COPY
+                    .name     = definition.name,
+                    .type     = "bool",
+                    .transfer = tree::Transfer::COPY_TRIVIAL
                 };
 
             case tree::Definition::AttributeType::SIZE:
-                model.standard_includes.insert("<cstddef>");
+                model.standard_includes.insert("cstddef");
                 return {
-                    .name      = definition.name,
-                    .type      = "std::size_t",
-                    .semantics = tree::MemberSemantics::VALUE_COPY
+                    .name     = definition.name,
+                    .type     = "std::size_t",
+                    .transfer = tree::Transfer::COPY_TRIVIAL
                 };
 
             case tree::Definition::AttributeType::PRECISION:
                 model.project_includes.insert("ance/core/Precision.h");
                 return {
-                    .name      = definition.name,
-                    .type      = "core::Precision",
-                    .semantics = tree::MemberSemantics::VALUE_COPY
+                    .name     = definition.name,
+                    .type     = "core::Precision",
+                    .transfer = tree::Transfer::COPY_TRIVIAL
                 };
 
             case tree::Definition::AttributeType::UNARY_OPERATOR:
                 model.project_includes.insert("ance/core/UnaryOperator.h");
                 return {
-                    .name      = definition.name,
-                    .type      = "core::UnaryOperator",
-                    .semantics = tree::MemberSemantics::VALUE_COPY
+                    .name     = definition.name,
+                    .type     = "core::UnaryOperator",
+                    .transfer = tree::Transfer::COPY_TRIVIAL
                 };
 
             case tree::Definition::AttributeType::BINARY_OPERATOR:
                 model.project_includes.insert("ance/core/BinaryOperator.h");
                 return {
-                    .name      = definition.name,
-                    .type      = "core::BinaryOperator",
-                    .semantics = tree::MemberSemantics::VALUE_COPY
+                    .name     = definition.name,
+                    .type     = "core::BinaryOperator",
+                    .transfer = tree::Transfer::COPY_TRIVIAL
                 };
 
             case tree::Definition::AttributeType::VARIABILITY_MODIFIER:
                 model.project_includes.insert("ance/core/VariabilityModifier.h");
                 return {
-                    .name      = definition.name,
-                    .type      = "core::VariabilityModifier",
-                    .semantics = tree::MemberSemantics::VALUE_COPY
+                    .name     = definition.name,
+                    .type     = "core::VariabilityModifier",
+                    .transfer = tree::Transfer::COPY_TRIVIAL
                 };
 
             case tree::Definition::AttributeType::INTRINSIC:
                 model.project_includes.insert("ance/core/Intrinsic.h");
                 return {
-                    .name      = definition.name,
-                    .type      = "core::Intrinsic",
-                    .semantics = tree::MemberSemantics::VALUE_COPY
+                    .name     = definition.name,
+                    .type     = "core::Intrinsic",
+                    .transfer = tree::Transfer::COPY_TRIVIAL
                 };
 
             case tree::Definition::AttributeType::OCCURRENCE:
                 model.project_includes.insert("ance/core/Occurrence.h");
                 return {
-                    .name      = definition.name,
-                    .type      = "core::Occurrence",
-                    .semantics = tree::MemberSemantics::VALUE_COPY
+                    .name     = definition.name,
+                    .type     = "core::Occurrence",
+                    .transfer = tree::Transfer::COPY_TRIVIAL
                 };
         }
 
@@ -133,10 +149,10 @@ namespace
     tree::Member convertOwnedMember(
         tree::Definition::OwnedMemberDefinition const& definition,
         tree::Model&                                   model,
-        std::set<std::string> const&                   all_node_names
+        std::set<std::string> const&                   tree_node_names
     )
     {
-        bool const is_child_node = all_node_names.contains(definition.type);
+        bool const is_child_node = tree_node_names.contains(definition.type);
         if (!is_child_node)
         {
             model.external_forward_declarations.insert(definition.type);
@@ -165,21 +181,21 @@ namespace
         }
 
         return {
-            .name                  = definition.name,
-            .type                  = full_type,
-            .semantics             = tree::MemberSemantics::VALUE_MOVE,
-            .multiplicity          = definition.multiplicity,
-            .is_owned_tree_element = is_child_node
+            .name         = definition.name,
+            .type         = full_type,
+            .transfer     = tree::Transfer::MOVE,
+            .multiplicity = definition.multiplicity,
+            .is_child     = is_child_node
         };
     }
 
     tree::Member convertReferenceMember(
         tree::Definition::ReferenceMemberDefinition const& definition,
         tree::Model&                                       model,
-        std::set<std::string> const&                       all_node_names
+        std::set<std::string> const&                       tree_node_names
     )
     {
-        if (!all_node_names.contains(definition.type))
+        if (!tree_node_names.contains(definition.type))
         {
             model.external_forward_declarations.insert(definition.type);
         }
@@ -187,33 +203,23 @@ namespace
         switch (definition.multiplicity)
         {
             case tree::Definition::Multiplicity::ONE:
-                return {
-                    .name         = definition.name,
-                    .type         = definition.type,
-                    .semantics    = definition.is_const
-                                      ? tree::MemberSemantics::CONST_REFERENCE
-                                      : tree::MemberSemantics::MUTABLE_REFERENCE,
-                    .multiplicity = definition.multiplicity
-                };
-
             case tree::Definition::Multiplicity::ZERO_OR_ONE:
                 return {
-                    .name         = definition.name,
-                    .type         = definition.type,
-                    .semantics    = definition.is_const
-                                      ? tree::MemberSemantics::CONST_POINTER
-                                      : tree::MemberSemantics::MUTABLE_POINTER,
+                    .name     = definition.name,
+                    .type     = definition.type,
+                    .transfer = definition.is_const ? tree::Transfer::REFERENCE
+                                                    : tree::Transfer::MUTABLE_REFERENCE,
                     .multiplicity = definition.multiplicity
                 };
 
             case tree::Definition::Multiplicity::ZERO_OR_MORE:
-                model.standard_includes.insert("<functional>");
+                model.standard_includes.insert("functional");
                 model.project_includes.insert("ance/utility/Containers.h");
                 return {
-                    .name = definition.name,
-                    .type = "utility::List<std::reference_wrapper<" + definition.type
-                          + (definition.is_const ? " const" : "") + ">>",
-                    .semantics    = tree::MemberSemantics::VALUE_MOVE,
+                    .name     = definition.name,
+                    .type     = "utility::List<std::reference_wrapper<" + definition.type
+                              + (definition.is_const ? " const" : "") + ">>",
+                    .transfer = tree::Transfer::MOVE,
                     .multiplicity = definition.multiplicity
                 };
         }
@@ -224,7 +230,7 @@ namespace
     std::vector<tree::Member> convertMembers(
         tree::Definition::NodeBuilder const& node_builder,
         tree::Model&                         model,
-        std::set<std::string> const&         all_node_names
+        std::set<std::string> const&         tree_node_names
     )
     {
         std::vector<tree::Member> members;
@@ -236,26 +242,26 @@ namespace
                 [&]<typename DefinitionType>(DefinitionType const& definition) {
                     using Type = std::decay_t<DefinitionType>;
 
-                    if constexpr (std::is_same_v<
-                                      Type,
-                                      tree::Definition::AttributeDefinition>)
+                    if constexpr (
+                        std::is_same_v<Type, tree::Definition::AttributeDefinition>
+                    )
                     {
                         members.push_back(convertAttributeMember(definition, model));
                     }
-                    else if constexpr (std::is_same_v<
-                                           Type,
-                                           tree::Definition::OwnedMemberDefinition>)
+                    else if constexpr (
+                        std::is_same_v<Type, tree::Definition::OwnedMemberDefinition>
+                    )
                     {
                         members.push_back(
-                            convertOwnedMember(definition, model, all_node_names)
+                            convertOwnedMember(definition, model, tree_node_names)
                         );
                     }
-                    else if constexpr (std::is_same_v<
-                                           Type,
-                                           tree::Definition::ReferenceMemberDefinition>)
+                    else if constexpr (
+                        std::is_same_v<Type, tree::Definition::ReferenceMemberDefinition>
+                    )
                     {
                         members.push_back(
-                            convertReferenceMember(definition, model, all_node_names)
+                            convertReferenceMember(definition, model, tree_node_names)
                         );
                     }
                 },
@@ -263,7 +269,41 @@ namespace
             );
         }
 
+        for (tree::Member const& member : members)
+        {
+            if (member.transfer == tree::Transfer::MOVE)
+            {
+                model.standard_includes.insert("utility");
+            }
+        }
+
         return members;
+    }
+
+    std::set<std::string> collectTreeNodeNames(
+        tree::Definition::TreeBuilder const& builder
+    )
+    {
+        std::set<std::string> tree_node_names = {"Node"};
+
+        for (tree::Definition::NodeBuilder const& node_builder : builder.nodes)
+        {
+            tree_node_names.insert(node_builder.name);
+        }
+
+        for (tree::Definition::CategoryBuilder const& category_builder :
+             builder.categories)
+        {
+            tree_node_names.insert(category_builder.name);
+
+            for (tree::Definition::NodeBuilder const& node_builder :
+                 category_builder.nodes)
+            {
+                tree_node_names.insert(node_builder.name);
+            }
+        }
+
+        return tree_node_names;
     }
 
     std::vector<tree::Method> convertMethods(
@@ -286,76 +326,6 @@ namespace
 
 namespace tree
 {
-    std::string formatParameter(
-        std::string const&    type,
-        std::string const&    name,
-        MemberSemantics const semantics
-    )
-    {
-        switch (semantics)
-        {
-            case MemberSemantics::VALUE_COPY:
-            case MemberSemantics::VALUE_MOVE:
-                return type + " " + name;
-
-            case MemberSemantics::CONST_REFERENCE:
-                return type + " const& " + name;
-
-            case MemberSemantics::MUTABLE_REFERENCE:
-                return type + "& " + name;
-
-            case MemberSemantics::CONST_POINTER:
-                return type + " const* " + name;
-
-            case MemberSemantics::MUTABLE_POINTER:
-                return type + "* " + name;
-        }
-
-        return type + " " + name;
-    }
-
-    std::string formatInitializer(
-        std::string const&    member_name,
-        std::string const&    parameter_name,
-        MemberSemantics const semantics
-    )
-    {
-        if (semantics == MemberSemantics::VALUE_MOVE)
-        {
-            return member_name + "(std::move(" + parameter_name + "))";
-        }
-
-        return member_name + "(" + parameter_name + ")";
-    }
-
-    std::string formatDeclaration(
-        std::string const&    type,
-        std::string const&    name,
-        MemberSemantics const semantics
-    )
-    {
-        switch (semantics)
-        {
-            case MemberSemantics::VALUE_COPY:
-            case MemberSemantics::VALUE_MOVE:
-                return type + " " + name + ";";
-
-            case MemberSemantics::CONST_REFERENCE:
-                return type + " const& " + name + ";";
-
-            case MemberSemantics::MUTABLE_REFERENCE:
-                return type + "& " + name + ";";
-
-            case MemberSemantics::CONST_POINTER:
-                return type + " const* " + name + ";";
-
-            case MemberSemantics::MUTABLE_POINTER:
-                return type + "* " + name + ";";
-        }
-
-        return type + " " + name + ";";
-    }
-
     Model buildModel(Definition::TreeBuilder const& builder, std::string const& tree_name)
     {
         Model model;
@@ -363,32 +333,25 @@ namespace tree
 
         model.project_includes.insert("ance/core/Location.h");
 
-        model.standard_includes.insert("<utility>");
+        if (!builder.categories.empty())
+        {
+            model.standard_includes.insert("utility");
+        }
 
-        std::set<std::string> all_node_names = {"Node"};
-        for (Definition::NodeBuilder const& node_builder : builder.nodes)
-        {
-            all_node_names.insert(node_builder.name);
-        }
-        for (Definition::CategoryBuilder const& category_builder : builder.categories)
-        {
-            all_node_names.insert(category_builder.name);
-            for (Definition::NodeBuilder const& node_builder : category_builder.nodes)
-            {
-                all_node_names.insert(node_builder.name);
-            }
-        }
+        std::set<std::string> const tree_node_names = collectTreeNodeNames(builder);
 
         model.nodes.push_back(
-            {.name        = "Node",
-             .description = "Base class for all nodes in the "
-                          + utility::toUpperCase(tree_name) + " tree.",
+            {.name = "Node",
+             .description =
+                 {"Base class for all nodes in the " + utility::toUpperCase(tree_name)
+                  + " tree."},
              .is_abstract     = true,
              .base_node_index = std::nullopt,
+             .category_index  = std::nullopt,
              .members =
-                 {{.name      = "location",
-                   .type      = "core::Location",
-                   .semantics = MemberSemantics::VALUE_COPY}},
+                 {{.name     = "location",
+                   .type     = "core::Location",
+                   .transfer = Transfer::COPY}},
              .methods = {}}
         );
 
@@ -399,40 +362,44 @@ namespace tree
 
             model.nodes.push_back(
                 {.name            = node_builder.name,
-                 .description     = node_builder.description,
+                 .description     = splitLines(node_builder.description),
                  .is_abstract     = false,
-                 .base_node_index = 0,
-                 .members         = convertMembers(node_builder, model, all_node_names),
+                 .base_node_index = ROOT_NODE_INDEX,
+                 .category_index  = std::nullopt,
+                 .members         = convertMembers(node_builder, model, tree_node_names),
                  .methods         = convertMethods(node_builder.methods)}
             );
         }
 
         for (Definition::CategoryBuilder const& category_builder : builder.categories)
         {
-            std::size_t const category_index = model.nodes.size();
+            std::size_t const category_index  = model.categories.size();
+            std::size_t const base_node_index = model.nodes.size();
 
             model.nodes.push_back(
                 {.name            = category_builder.name,
-                 .description     = category_builder.description,
+                 .description     = splitLines(category_builder.description),
                  .is_abstract     = true,
-                 .base_node_index = 0,
+                 .base_node_index = ROOT_NODE_INDEX,
+                 .category_index  = category_index,
                  .members         = {},
                  .methods         = convertMethods(category_builder.methods)}
             );
 
-            std::vector<std::size_t> child_node_indices;
+            std::vector<std::size_t> node_indices;
 
             for (Definition::NodeBuilder const& node_builder : category_builder.nodes)
             {
-                std::size_t const child_index = model.nodes.size();
-                child_node_indices.push_back(child_index);
+                std::size_t const node_index = model.nodes.size();
+                node_indices.push_back(node_index);
 
                 model.nodes.push_back(
                     {.name            = node_builder.name,
-                     .description     = node_builder.description,
+                     .description     = splitLines(node_builder.description),
                      .is_abstract     = false,
-                     .base_node_index = category_index,
-                     .members = convertMembers(node_builder, model, all_node_names),
+                     .base_node_index = base_node_index,
+                     .category_index  = std::nullopt,
+                     .members = convertMembers(node_builder, model, tree_node_names),
                      .methods = convertMethods(node_builder.methods)}
                 );
             }
@@ -440,8 +407,8 @@ namespace tree
             model.categories.push_back(
                 {.name                = category_builder.name,
                  .description         = category_builder.description,
-                 .category_node_index = category_index,
-                 .child_node_indices  = std::move(child_node_indices)}
+                 .category_node_index = base_node_index,
+                 .node_indices        = std::move(node_indices)}
             );
         }
 

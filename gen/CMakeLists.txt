@@ -16,12 +16,28 @@ add_subdirectory(tree)
 
 get_property(ANCE_GENERATOR_OUTPUTS GLOBAL PROPERTY ANCE_GENERATOR_OUTPUTS)
 
-add_custom_target(ance_generate
+file(GLOB_RECURSE ANCE_GENERATOR_TEMPLATES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/generator/*.inja")
+
+get_filename_component(ANCE_COMPILER_DIRECTORY "${CMAKE_CXX_COMPILER}" DIRECTORY)
+find_program(ANCE_CLANG_FORMAT clang-format PATHS "${ANCE_COMPILER_DIRECTORY}" NO_DEFAULT_PATH)
+find_program(ANCE_CLANG_FORMAT clang-format)
+
+if (ANCE_CLANG_FORMAT)
+    set(ANCE_FORMAT_GENERATED_COMMAND
+            COMMAND "${ANCE_CLANG_FORMAT}" -i "--style=file:${PROJECT_SOURCE_DIR}/.clang-format" ${ANCE_GENERATOR_OUTPUTS})
+else ()
+    message(STATUS "clang-format not found, generated code will not be formatted")
+endif ()
+
+add_custom_command(
+        OUTPUT ${ANCE_GENERATOR_OUTPUTS}
         COMMAND ance_generator "${ANCE_GENERATED_INCLUDE_DIR}"
-        DEPENDS ance_generator
-        BYPRODUCTS ${ANCE_GENERATOR_OUTPUTS}
+        ${ANCE_FORMAT_GENERATED_COMMAND}
+        DEPENDS ance_generator ${ANCE_GENERATOR_TEMPLATES} "${PROJECT_SOURCE_DIR}/.clang-format"
         COMMENT "Running ance_generator"
         VERBATIM
 )
+
+add_custom_target(ance_generate DEPENDS ${ANCE_GENERATOR_OUTPUTS})
 
 add_dependencies(ance_compiler ance_generate)

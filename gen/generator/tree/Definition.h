@@ -10,6 +10,8 @@
 #include <variant>
 #include <vector>
 
+#include <nlohmann/json.hpp>
+
 namespace tree
 {
     /// Defines a node tree for which both all needed node structs and visitors are
@@ -169,6 +171,13 @@ namespace tree
 
         TreeBuilder builder_;
     };
+
+    NLOHMANN_JSON_SERIALIZE_ENUM(
+        Definition::Multiplicity,
+        {{Definition::Multiplicity::ONE, "ONE"},
+         {Definition::Multiplicity::ZERO_OR_ONE, "ZERO_OR_ONE"},
+         {Definition::Multiplicity::ZERO_OR_MORE, "ZERO_OR_MORE"}}
+    )
 }
 
 #endif

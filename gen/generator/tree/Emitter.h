@@ -1,14 +1,18 @@
 #ifndef TREE_EMITTER_H
 #define TREE_EMITTER_H
 
-#include "tree/Model.h"
-
 #include <string>
+
+#include "Model.h"
 
 namespace tree
 {
-    std::string generateHeader(Model const& model);
-    std::string generateSource(Model const& model, std::string const& include_path);
+    void emitHeader(Model const& model, std::ostream& output);
+    void emitSource(
+        Model const&       model,
+        std::string const& include_path,
+        std::ostream&      output
+    );
 }
 
 #endif

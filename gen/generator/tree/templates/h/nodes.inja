@@ -1,0 +1,60 @@
+    {% for external_type in external_forward_declarations %}
+    class {{ external_type }};
+    {% endfor %}
+
+    {% for node in nodes %}
+    struct {{ node.name }};
+    {% endfor %}
+
+    {% for node in nodes %}
+        {% for line in node.description %}
+    /// {{ line }}
+        {% endfor %}
+    struct {{ node.name }}
+        {% if node.base_node_index != null %}
+            {% set base = at(nodes, node.base_node_index) %}
+        {% if node.is_abstract %}: virtual {% else %}final : {% endif %}{{ base.name }}
+        {% endif %}
+    {
+        {% if node.base_node_index == null or not node.is_abstract %}
+            {% set parameter_count = length(node.members) %}
+            {% if node.base_node_index != null %}
+                {% set parameter_count = parameter_count + length(root.members) %}
+            {% endif %}
+        {% if parameter_count == 1 %}explicit {% endif %}{{ node.name }}(
+{% include "../common/constructor_parameters.inja" %}
+        );
+
+        {% endif %}
+        {% if node.base_node_index == null %}
+        virtual ~{{ node.name }}() = default;
+
+        {% else if node.is_abstract %}
+        ~{{ node.name }}() override = default;
+
+        {% endif %}
+        {% for member in node.members %}
+        {{ member.type }} {{ member_qualifier(member) }} {{ member.name }};
+        {% endfor %}
+
+        {% for method in node.methods %}
+        {{ method.signature }}{% if method.is_pure_virtual %} = 0{% endif %};
+        {% endfor %}
+
+        {% if node.category_index != null %}
+        enum class Kind
+        {
+            {% set category = at(categories, node.category_index) %}
+            {% for node_index in category.node_indices %}
+                {% set category_node = at(nodes, node_index) %}
+            {% if not loop.is_first %}, {% endif %}{{ upper(snake(category_node.name)) }}
+            {% endfor %}
+        };
+
+        [[nodiscard]] virtual Kind kind() const noexcept = 0;
+        {% else if node.base_node_index != null and node.base_node_index != 0 %}
+        [[nodiscard]] Kind kind() const noexcept override;
+        {% endif %}
+    };
+
+    {% endfor %}

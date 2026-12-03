@@ -1,4 +1,4 @@
-#include "utility/Strings.h"
+#include "Strings.h"
 
 #include <algorithm>
 #include <cctype>

@@ -1,0 +1,32 @@
+#include "{{ include_path }}"
+
+{% set root = at(nodes, 0) %}
+namespace ance::{{ name }}
+{
+    {% for node in nodes %}
+        {% if node.base_node_index == null or not node.is_abstract %}
+    {{ node.name }}::{{ node.name }}(
+{% include "common/constructor_parameters.inja" %}
+    )
+        :
+            {% if node.base_node_index != null %}
+        {{ root.name }}({% for member in root.members %}{% if not loop.is_first %}, {% endif %}initial_{{ member.name }}{% endfor %})
+            {% endif %}
+            {% for member in node.members %}
+        {% if not loop.is_first or node.base_node_index != null %}, {% endif %}{{ member.name }}({% if member.transfer == "MOVE" %}std::move(initial_{{ member.name }}){% else %}initial_{{ member.name }}{% endif %})
+            {% endfor %}
+    {}
+
+        {% endif %}
+        {% if node.base_node_index != null and node.base_node_index != 0 %}
+    {{ node.name }}::Kind {{ node.name }}::kind() const noexcept
+    {
+        return Kind::{{ upper(snake(node.name)) }};
+    }
+
+        {% endif %}
+    {% endfor %}
+#if __has_include("ance/{{ name }}/Node.inc")
+#include "ance/{{ name }}/Node.inc"
+#endif
+}

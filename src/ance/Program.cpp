@@ -156,6 +156,8 @@ namespace ance
 
             return exit_code;
 
+            // todo: get the inja generation working, then pop the stash
+
             // todo: use code gen to improve tracing by automatically writing the trace, also creating an exit trace (with destination value) if needed (e.g. by allowing to easily access the destination of statements)
 
             // todo: use code gen give each some a clone method (clone would need to handle refs, so not everything would be cloneable) that can clone them, use this to refactor Function - it currently keeps a const& to the body, but now function ctor could clone instead so the class can be streamlined
@@ -168,6 +170,8 @@ namespace ance
 
             // todo: think of a way to split the large visitors into smaller files (so one header, multiple cpp, and a private header, could split for expressions/statements/...)
             // todo: analyze code quality after this
+
+            // todo: for the tests, instead of hardcoding locations for diagnostics, use something like {|#0:local|} and then one can use 0 to refer to that, should allow nesting
 
             // todo: write some related documentation for this, repeat this note for the next step
 

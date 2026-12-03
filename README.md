@@ -6,6 +6,7 @@ Look into the [ance-lang](https://github.com/ance-lang) organization for more in
 Uses [antlr](https://www.antlr.org/) to generate the lexer and parser.
 The back-end is built on top of [llvm](https://llvm.org/).
 For some utilities, [boost](https://www.boost.org/) is used.
+Code generation is done using [inja](https://pantor.github.io/inja/).
 The project needs to be built with clang-cl.
 
 # Dependencies
@@ -13,7 +14,7 @@ The project needs to be built with clang-cl.
 Use `vcpkg` to install the dependencies:
 
 ```bash
-vcpkg install llvm antlr4 boost icu catch2
+vcpkg install llvm antlr4 boost icu catch2 inja
 ```
 
 The project can then be built using cmake.
