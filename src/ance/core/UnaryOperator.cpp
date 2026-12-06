@@ -46,3 +46,11 @@ std::string ance::core::UnaryOperator::toShortName() const
 
     throw std::invalid_argument("Invalid unary operator");
 }
+
+std::ostream& ance::core::operator<<(
+    std::ostream&        out,
+    UnaryOperator const& unary_operator
+)
+{
+    return out << unary_operator.toString();
+}

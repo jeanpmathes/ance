@@ -19,7 +19,20 @@ struct ance::bbt::Grapher::Implementation
         explicit BBT(std::ostream& out) : Grapher(out) {}
         ~BBT() override = default;
 
-        void visit(Flows const& flows) override
+        void begin()
+        {
+            beginGraph();
+        }
+
+        void end()
+        {
+            endGraph();
+        }
+
+      protected:
+        using DirectVisitor::doVisit;
+
+        void doVisit(Flows const& flows) override
         {
             for (auto const& flow : flows.flows)
             {
@@ -27,7 +40,7 @@ struct ance::bbt::Grapher::Implementation
             }
         }
 
-        void visit(UnorderedScope const& scope) override
+        void doVisit(UnorderedScope const& scope) override
         {
             beginGraph();
 
@@ -37,7 +50,7 @@ struct ance::bbt::Grapher::Implementation
             }
         }
 
-        void visit(Flow const& flow) override
+        void doVisit(Flow const& flow) override
         {
             auto [_, inserted] = graphed_flows_.insert(&flow);
             if (!inserted) return;
@@ -68,7 +81,7 @@ struct ance::bbt::Grapher::Implementation
             flow_depth_--;
         }
 
-        void visit(BasicBlock const& block) override
+        void doVisit(BasicBlock const& block) override
         {
             // todo: print meta blocks differently (use the other style)
 
@@ -88,25 +101,25 @@ struct ance::bbt::Grapher::Implementation
             visit(*block.link);
         }
 
-        void visit(Return const&) override
+        void doVisit(Return const&) override
         {
             // Nothing to link.
 
             // todo: maybe add a meta return block and link to that
         }
 
-        void visit(Branch const& branch_link) override
+        void doVisit(Branch const& branch_link) override
         {
             addEdge(current_id_, branch_link.true_branch.id);
             addEdge(current_id_, branch_link.false_branch.id);
         }
 
-        void visit(Jump const& jump_link) override
+        void doVisit(Jump const& jump_link) override
         {
             addEdge(current_id_, jump_link.target.id);
         }
 
-        void visit(Switch const& switch_link) override
+        void doVisit(Switch const& switch_link) override
         {
             std::unordered_set<size_t> connected;
 
@@ -121,19 +134,9 @@ struct ance::bbt::Grapher::Implementation
             }
         }
 
-        void visit(FunctionConstructor const& function_constructor) override
+        void doVisit(FunctionConstructor const& function_constructor) override
         {
             nested_flows_to_graph_.push(function_constructor.body.get());
-        }
-
-        void begin()
-        {
-            beginGraph();
-        }
-
-        void end()
-        {
-            endGraph();
         }
 
       private:

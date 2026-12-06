@@ -23,3 +23,11 @@ std::string ance::core::AccessModifier::toString() const
 
     throw std::invalid_argument("Invalid access modifier");
 }
+
+std::ostream& ance::core::operator<<(
+    std::ostream&         out,
+    AccessModifier const& access_modifier
+)
+{
+    return out << access_modifier.toString();
+}

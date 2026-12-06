@@ -363,11 +363,45 @@ struct ance::est::Expander::Implementation
             return utility::makeOwned<Block>(std::move(statements), location);
         }
 
-        utility::Owned<File> visit(ast::File const& file) override
-        {
-            trace("File", file.location)
-                << ", count(declarations)=" << file.declarations.size();
+      protected:
+        using Visitor::doVisit;
 
+        template<typename NodeType>
+        void traceVisit(NodeType const& node)
+        {
+            if (!reporter_.isTraceEnabled()) return;
+
+            reporter_.trace(diagnostics::ExpandNode, node.location)
+                << "visit " << summarize(node);
+        }
+
+        void preVisit(ast::File const& file) override
+        {
+            traceVisit(file);
+        }
+
+        void preVisit(ast::MatchCase const& match_case) override
+        {
+            traceVisit(match_case);
+        }
+
+        void preVisit(ast::Declaration const& declaration) override
+        {
+            traceVisit(declaration);
+        }
+
+        void preVisit(ast::Statement const& statement) override
+        {
+            traceVisit(statement);
+        }
+
+        void preVisit(ast::Expression const& expression) override
+        {
+            traceVisit(expression);
+        }
+
+        utility::Owned<File> doVisit(ast::File const& file) override
+        {
             utility::List<utility::Owned<Declaration>> declarations;
 
             for (auto const& declaration : file.declarations)
@@ -378,39 +412,28 @@ struct ance::est::Expander::Implementation
             return utility::makeOwned<File>(std::move(declarations), file.location);
         }
 
-        utility::Owned<Declaration> visit(ast::ErrorDeclaration const& error) override
+        utility::Owned<Declaration> doVisit(ast::ErrorDeclaration const& error) override
         {
-            trace("ErrorDeclaration", error.location);
-
             return utility::makeOwned<RunnableDeclaration>(
                 utility::makeOwned<ErrorStatement>(error.location),
                 error.location
             );
         }
 
-        utility::Owned<Declaration> visit(
+        utility::Owned<Declaration> doVisit(
             ast::RunnableDeclaration const& runnable
         ) override
         {
-            trace("RunnableDeclaration", runnable.location);
-
             return utility::makeOwned<RunnableDeclaration>(
                 wrap(expand(*runnable.body)),
                 runnable.location
             );
         }
 
-        utility::Owned<Declaration> visit(
+        utility::Owned<Declaration> doVisit(
             ast::NameDeclaration const& variable_declaration
         ) override
         {
-            trace("VariableDeclaration", variable_declaration.location)
-                << ", access=" << variable_declaration.access_modifier
-                << ", execution=" << variable_declaration.execution_modifier
-                << ", identifier=" << variable_declaration.identifier
-                << ", assigner=" << variable_declaration.assigner
-                << ", has_value=" << variable_declaration.value.hasValue();
-
             utility::Owned<Expression> type = expand(*variable_declaration.type);
 
             utility::Optional<utility::Owned<Expression>> value = std::nullopt;
@@ -430,17 +453,10 @@ struct ance::est::Expander::Implementation
             );
         }
 
-        utility::Owned<Declaration> visit(
+        utility::Owned<Declaration> doVisit(
             ast::FunctionDeclaration const& function_declaration
         ) override
         {
-            trace("FunctionDeclaration", function_declaration.location)
-                << ", access=" << function_declaration.access_modifier
-                << ", execution=" << function_declaration.execution_modifier
-                << ", identifier=" << function_declaration.identifier
-                << ", count(parameters)=" << function_declaration.parameters.size()
-                << ", has_return_type=" << function_declaration.return_type.hasValue();
-
             utility::List<utility::Owned<Parameter>> parameters;
             for (auto const& parameter : function_declaration.parameters)
             {
@@ -490,20 +506,15 @@ struct ance::est::Expander::Implementation
             );
         }
 
-        Statements visit(ast::ErrorStatement const& error_statement) override
+        Statements doVisit(ast::ErrorStatement const& error_statement) override
         {
-            trace("ErrorStatement", error_statement.location);
-
             return toStatements(
                 utility::makeOwned<ErrorStatement>(error_statement.location)
             );
         }
 
-        Statements visit(ast::Block const& block) override
+        Statements doVisit(ast::Block const& block) override
         {
-            trace("Block", block.location)
-                << ", count(statements)=" << block.statements.size();
-
             SBuilder builder(*this);
 
             for (auto& statement : block.statements)
@@ -516,10 +527,8 @@ struct ance::est::Expander::Implementation
             );
         }
 
-        Statements visit(ast::Independent const& independent) override
+        Statements doVisit(ast::Independent const& independent) override
         {
-            trace("Independent", independent.location);
-
             SBuilder builder(*this);
 
             builder.pushIndependentExpansion(*independent.expression);
@@ -527,13 +536,8 @@ struct ance::est::Expander::Implementation
             return builder.take();
         }
 
-        Statements visit(ast::Bind const& bind) override
+        Statements doVisit(ast::Bind const& bind) override
         {
-            trace("Bind", bind.location)
-                << ", identifier=" << bind.identifier
-                << ", variability=" << bind.variability << ", assigner=" << bind.assigner
-                << ", has_value=" << bind.value.hasValue();
-
             SBuilder builder(*this);
 
             utility::Owned<Expression> type = expand(*bind.type);
@@ -558,11 +562,8 @@ struct ance::est::Expander::Implementation
             return builder.take();
         }
 
-        Statements visit(ast::Assignment const& assignment) override
+        Statements doVisit(ast::Assignment const& assignment) override
         {
-            trace("Assignment", assignment.location)
-                << ", assigner=" << assignment.assigner;
-
             SBuilder builder(*this);
 
             utility::Owned<Expression> assignee = expand(*assignment.assignee);
@@ -580,11 +581,8 @@ struct ance::est::Expander::Implementation
             return builder.take();
         }
 
-        Statements visit(ast::If const& if_statement) override
+        Statements doVisit(ast::If const& if_statement) override
         {
-            trace("If", if_statement.location)
-                << ", has_false_part=" << if_statement.false_part.hasValue();
-
             SBuilder builder(*this);
 
             utility::Owned<Expression> condition = expand(*if_statement.condition);
@@ -606,36 +604,27 @@ struct ance::est::Expander::Implementation
             return builder.take();
         }
 
-        Statements visit(ast::Loop const& loop) override
+        Statements doVisit(ast::Loop const& loop) override
         {
-            trace("Loop", loop.location);
-
             return toStatements(
                 utility::makeOwned<Loop>(wrap(expand(*loop.body)), loop.location)
             );
         }
 
-        Statements visit(ast::Break const& break_statement) override
+        Statements doVisit(ast::Break const& break_statement) override
         {
-            trace("Break", break_statement.location);
-
             return toStatements(utility::makeOwned<Break>(break_statement.location));
         }
 
-        Statements visit(ast::Continue const& continue_statement) override
+        Statements doVisit(ast::Continue const& continue_statement) override
         {
-            trace("Continue", continue_statement.location);
-
             return toStatements(
                 utility::makeOwned<Continue>(continue_statement.location)
             );
         }
 
-        Statements visit(ast::Return const& return_statement) override
+        Statements doVisit(ast::Return const& return_statement) override
         {
-            trace("Return", return_statement.location)
-                << ", has_value=" << return_statement.value.hasValue();
-
             SBuilder builder(*this);
 
             utility::Optional<utility::Owned<Expression>> return_value = std::nullopt;
@@ -668,9 +657,8 @@ struct ance::est::Expander::Implementation
             return builder.take();
         }
 
-        Statements visit(ast::While const& while_statement) override
+        Statements doVisit(ast::While const& while_statement) override
         {
-            trace("While", while_statement.location);
             SBuilder builder(*this);
 
             utility::Owned<Expression> condition = expand(*while_statement.condition);
@@ -695,11 +683,8 @@ struct ance::est::Expander::Implementation
             );
         }
 
-        Statements visit(ast::Match const& match_statement) override
+        Statements doVisit(ast::Match const& match_statement) override
         {
-            trace("Match", match_statement.location)
-                << ", count(cases)=" << match_statement.cases.size();
-
             SBuilder builder(*this);
 
             utility::Owned<Expression> condition = expand(*match_statement.condition);
@@ -721,38 +706,29 @@ struct ance::est::Expander::Implementation
             return builder.take();
         }
 
-        Statements visit(ast::Erase const& erase) override
+        Statements doVisit(ast::Erase const& erase) override
         {
-            trace("Erase", erase.location) << ", identifier=" << erase.identifier;
-
             return toStatements(
                 utility::makeOwned<Erase>(erase.identifier, erase.location)
             );
         }
 
-        Statements visit(ast::Assert const& assert) override
+        Statements doVisit(ast::Assert const& assert) override
         {
-            trace("Assert", assert.location);
-
             return toStatements(
                 utility::makeOwned<Assert>(expand(*assert.condition), assert.location)
             );
         }
 
-        utility::Owned<Expression> visit(
+        utility::Owned<Expression> doVisit(
             ast::ErrorExpression const& error_expression
         ) override
         {
-            trace("ErrorExpression", error_expression.location);
-
             return utility::makeOwned<ErrorExpression>(error_expression.location);
         }
 
-        utility::Owned<Expression> visit(ast::And const& and_expression) override
+        utility::Owned<Expression> doVisit(ast::And const& and_expression) override
         {
-            trace("And", and_expression.location)
-                << ", negated=" << and_expression.negated;
-
             EBuilder builder(*this, and_expression.location);
 
             // todo: assigners should be move assignments as soon as supported
@@ -793,10 +769,8 @@ struct ance::est::Expander::Implementation
             return result;
         }
 
-        utility::Owned<Expression> visit(ast::Or const& or_expression) override
+        utility::Owned<Expression> doVisit(ast::Or const& or_expression) override
         {
-            trace("Or", or_expression.location) << ", negated=" << or_expression.negated;
-
             EBuilder builder(*this, or_expression.location);
 
             // todo: assigners should be move assignments as soon as supported
@@ -837,11 +811,8 @@ struct ance::est::Expander::Implementation
             return result;
         }
 
-        utility::Owned<Expression> visit(ast::Call const& call) override
+        utility::Owned<Expression> doVisit(ast::Call const& call) override
         {
-            trace("Call", call.location)
-                << ", count(arguments)=" << call.arguments.size();
-
             utility::Owned<Expression> callee = expand(*call.callee);
 
             utility::List<utility::Owned<Expression>> arguments;
@@ -857,10 +828,8 @@ struct ance::est::Expander::Implementation
             );
         }
 
-        utility::Owned<Expression> visit(ast::Subscript const& subscript) override
+        utility::Owned<Expression> doVisit(ast::Subscript const& subscript) override
         {
-            trace("Subscript", subscript.location);
-
             return utility::makeOwned<Subscript>(
                 expand(*subscript.indexed),
                 expand(*subscript.index),
@@ -868,14 +837,8 @@ struct ance::est::Expander::Implementation
             );
         }
 
-        utility::Owned<Expression> visit(ast::Lambda const& lambda) override
+        utility::Owned<Expression> doVisit(ast::Lambda const& lambda) override
         {
-            trace("Lambda", lambda.location)
-                << ", count(parameters)=" << lambda.parameters.size()
-                << ", has_return_type=" << lambda.return_type.hasValue()
-                << ", has_expression_body=" << lambda.expression_body.hasValue()
-                << ", has_statement_body=" << lambda.statement_body.hasValue();
-
             utility::List<utility::Owned<Parameter>> parameters;
             for (auto const& parameter : lambda.parameters)
             {
@@ -926,13 +889,10 @@ struct ance::est::Expander::Implementation
             );
         }
 
-        utility::Owned<Expression> visit(
+        utility::Owned<Expression> doVisit(
             ast::Intrinsic const& intrinsic_expression
         ) override
         {
-            trace("Intrinsic", intrinsic_expression.location)
-                << ", count(arguments)=" << intrinsic_expression.arguments.size();
-
             utility::Owned<Expression> name = expand(*intrinsic_expression.name);
 
             utility::List<utility::Owned<Expression>> arguments;
@@ -948,14 +908,10 @@ struct ance::est::Expander::Implementation
             );
         }
 
-        utility::Owned<Expression> visit(
+        utility::Owned<Expression> doVisit(
             ast::BlockExpression const& block_expression
         ) override
         {
-            trace("BlockExpression", block_expression.location)
-                << ", count(statements)=" << block_expression.statements.size()
-                << ", has_result" << block_expression.result.hasValue();
-
             SBuilder builder(*this);
 
             for (auto& statement : block_expression.statements)
@@ -980,56 +936,41 @@ struct ance::est::Expander::Implementation
             );
         }
 
-        utility::Owned<Expression> visit(ast::Parenthesis const& parenthesis) override
+        utility::Owned<Expression> doVisit(ast::Parenthesis const& parenthesis) override
         {
-            trace("Parenthesis", parenthesis.location);
-
             return utility::makeOwned<Parenthesis>(
                 expand(*parenthesis.contained),
                 parenthesis.location
             );
         }
 
-        utility::Owned<Expression> visit(ast::Access const& access) override
+        utility::Owned<Expression> doVisit(ast::Access const& access) override
         {
-            trace("Access", access.location) << ", identifier=" << access.identifier;
-
             return utility::makeOwned<Access>(access.identifier, access.location);
         }
 
-        utility::Owned<Expression> visit(ast::Here const& here) override
+        utility::Owned<Expression> doVisit(ast::Here const& here) override
         {
-            trace("Here", here.location);
-
             return utility::makeOwned<Here>(here.location);
         }
 
-        utility::Owned<Expression> visit(ast::UnitLiteral const& unit_literal) override
+        utility::Owned<Expression> doVisit(ast::UnitLiteral const& unit_literal) override
         {
-            trace("UnitLiteral", unit_literal.location);
-
             return utility::makeOwned<UnitLiteral>(unit_literal.location);
         }
 
-        utility::Owned<Expression> visit(ast::SizeLiteral const& size_literal) override
+        utility::Owned<Expression> doVisit(ast::SizeLiteral const& size_literal) override
         {
-            trace("SizeLiteral", size_literal.location)
-                << ", value=" << size_literal.value;
-
             return utility::makeOwned<SizeLiteral>(
                 size_literal.value,
                 size_literal.location
             );
         }
 
-        utility::Owned<Expression> visit(
+        utility::Owned<Expression> doVisit(
             ast::FloatingPointLiteral const& floating_point_literal
         ) override
         {
-            trace("FloatingPointLiteral", floating_point_literal.location)
-                << ", precision=" << floating_point_literal.precision
-                << ", value=" << floating_point_literal.value;
-
             return utility::makeOwned<FloatingPointLiteral>(
                 floating_point_literal.precision,
                 floating_point_literal.value,
@@ -1037,34 +978,28 @@ struct ance::est::Expander::Implementation
             );
         }
 
-        utility::Owned<Expression> visit(
+        utility::Owned<Expression> doVisit(
             ast::StringLiteral const& string_literal
         ) override
         {
-            trace("StringLiteral", string_literal.location)
-                << ", value=" << string_literal.value;
-
             return utility::makeOwned<StringLiteral>(
                 string_literal.value,
                 string_literal.location
             );
         }
 
-        utility::Owned<Expression> visit(ast::BoolLiteral const& bool_literal) override
+        utility::Owned<Expression> doVisit(ast::BoolLiteral const& bool_literal) override
         {
-            trace("BoolLiteral", bool_literal.location)
-                << ", value=" << bool_literal.value;
-
             return utility::makeOwned<BoolLiteral>(
                 bool_literal.value,
                 bool_literal.location
             );
         }
 
-        utility::Owned<Expression> visit(ast::IfExpression const& if_expression) override
+        utility::Owned<Expression> doVisit(
+            ast::IfExpression const& if_expression
+        ) override
         {
-            trace("IfExpression", if_expression.location);
-
             EBuilder builder(*this, if_expression.location);
 
             utility::List<utility::Owned<Expression>> typeof_parameters;
@@ -1105,13 +1040,10 @@ struct ance::est::Expander::Implementation
             return builder.take();
         }
 
-        utility::Owned<Expression> visit(
+        utility::Owned<Expression> doVisit(
             ast::MatchExpression const& match_expression
         ) override
         {
-            trace("MatchExpression", match_expression.location)
-                << ", count(cases)=" << match_expression.cases.size();
-
             EBuilder builder(*this, match_expression.location);
 
             utility::List<utility::Owned<Expression>> typeof_parameters;
@@ -1167,13 +1099,10 @@ struct ance::est::Expander::Implementation
             return builder.take();
         }
 
-        utility::Owned<Expression> visit(
+        utility::Owned<Expression> doVisit(
             ast::UnaryOperation const& unary_operation
         ) override
         {
-            trace("UnaryOperation", unary_operation.location)
-                << ", op=" << unary_operation.op.toString();
-
             return utility::makeOwned<UnaryOperation>(
                 unary_operation.op,
                 expand(*unary_operation.operand),
@@ -1181,13 +1110,10 @@ struct ance::est::Expander::Implementation
             );
         }
 
-        utility::Owned<Expression> visit(
+        utility::Owned<Expression> doVisit(
             ast::BinaryOperation const& binary_operation
         ) override
         {
-            trace("BinaryOperation", binary_operation.location)
-                << ", op=" << binary_operation.op.toString();
-
             return utility::makeOwned<BinaryOperation>(
                 expand(*binary_operation.left),
                 binary_operation.op,
@@ -1196,11 +1122,8 @@ struct ance::est::Expander::Implementation
             );
         }
 
-        utility::Owned<Expression> visit(ast::TypeOf const& type_of) override
+        utility::Owned<Expression> doVisit(ast::TypeOf const& type_of) override
         {
-            trace("TypeOf", type_of.location)
-                << ", count(expressions)=" << type_of.expressions.size();
-
             utility::List<utility::Owned<Expression>> expressions;
             for (auto const& expression : type_of.expressions)
             {
@@ -1210,12 +1133,10 @@ struct ance::est::Expander::Implementation
             return utility::makeOwned<TypeOf>(std::move(expressions), type_of.location);
         }
 
-        utility::Owned<Expression> visit(
+        utility::Owned<Expression> doVisit(
             ast::ArrayTypeConstructor const& array_type
         ) override
         {
-            trace("ArrayType", array_type.location);
-
             return utility::makeOwned<ArrayTypeConstructor>(
                 expand(*array_type.element_type),
                 expand(*array_type.length),
@@ -1223,14 +1144,10 @@ struct ance::est::Expander::Implementation
             );
         }
 
-        utility::Owned<Expression> visit(
+        utility::Owned<Expression> doVisit(
             ast::ArrayConstructor const& array_constructor
         ) override
         {
-            trace("ArrayConstructor", array_constructor.location)
-                << ", has_type=" << array_constructor.element_type.hasValue()
-                << ", count(elements)=" << array_constructor.elements.size();
-
             utility::Optional<utility::Owned<Expression>> element_type;
             if (array_constructor.element_type.hasValue())
             {
@@ -1250,11 +1167,8 @@ struct ance::est::Expander::Implementation
             );
         }
 
-        utility::Owned<MatchCase> visit(ast::MatchCase const& match_case) override
+        utility::Owned<MatchCase> doVisit(ast::MatchCase const& match_case) override
         {
-            trace("MatchCase", match_case.location)
-                << ", count(patterns)=" << match_case.patterns.size();
-
             utility::List<utility::Owned<Expression>> patterns;
             for (auto& pattern : match_case.patterns)
             {
@@ -1271,33 +1185,19 @@ struct ance::est::Expander::Implementation
             );
         }
 
-        void visit(ast::MatchExpressionCase const&) override
+        void doVisit(ast::MatchExpressionCase const&) override
         {
             // This is handled inside visit(ast::MatchExpression)
 
             assert(false);
         }
 
-        void visit(ast::Parameter const&) override
+        void doVisit(ast::Parameter const&) override
         {
             std::unreachable();
         }
 
       private:
-        // ReSharper disable once CppMemberFunctionMayBeConst
-        core::Reporter::MessageBuilder trace(
-            std::string_view const node_name,
-            core::Location const&  location
-        )
-        {
-            auto message =
-                reporter_.trace(diagnostics::ExpandNode, core::Location::nowhere());
-
-            message << "visit " << node_name << " " << location;
-
-            return message;
-        }
-
         core::Reporter& reporter_;
 
         size_t anonymous_function_counter_ = 0;

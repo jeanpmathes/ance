@@ -1,14 +1,115 @@
 #include "Model.h"
 
+#include <algorithm>
+#include <array>
+#include <optional>
 #include <sstream>
 #include <stdexcept>
+#include <string_view>
 #include <utility>
 #include <variant>
 
+#include "MemberSummaries.h"
 #include "utility/Strings.h"
 
 namespace
 {
+    enum class IncludeKind
+    {
+        STANDARD,
+        PROJECT
+    };
+
+    struct Include
+    {
+        IncludeKind      kind;
+        std::string_view path;
+    };
+
+    struct AttributeSpecification
+    {
+        tree::Definition::AttributeType attribute_type;
+        std::string_view                type;
+        std::optional<Include>          include;
+        tree::Transfer                  transfer;
+    };
+
+    constexpr std::array<AttributeSpecification, 14> ATTRIBUTE_SPECIFICATIONS {{
+        {.attribute_type = tree::Definition::AttributeType::ACCESS_MODIFIER,
+         .type           = "core::AccessModifier",
+         .include =
+             Include {.kind = IncludeKind::PROJECT, .path = "ance/core/AccessModifier.h"},
+         .transfer = tree::Transfer::COPY_TRIVIAL},
+        {.attribute_type = tree::Definition::AttributeType::EXECUTION_MODIFIER,
+         .type           = "core::ExecutionModifier",
+         .include =
+             Include {
+                 .kind = IncludeKind::PROJECT,
+                 .path = "ance/core/ExecutionModifier.h"
+             },
+         .transfer = tree::Transfer::COPY_TRIVIAL},
+        {.attribute_type = tree::Definition::AttributeType::IDENTIFIER,
+         .type           = "core::Identifier",
+         .include =
+             Include {.kind = IncludeKind::PROJECT, .path = "ance/core/Identifier.h"},
+         .transfer = tree::Transfer::MOVE},
+        {.attribute_type = tree::Definition::AttributeType::ASSIGNER,
+         .type           = "core::Assigner",
+         .include =
+             Include {.kind = IncludeKind::PROJECT, .path = "ance/core/Assigner.h"},
+         .transfer = tree::Transfer::COPY_TRIVIAL},
+        {.attribute_type = tree::Definition::AttributeType::LOCATION,
+         .type           = "core::Location",
+         .include =
+             Include {.kind = IncludeKind::PROJECT, .path = "ance/core/Location.h"},
+         .transfer = tree::Transfer::COPY},
+        {.attribute_type = tree::Definition::AttributeType::STRING,
+         .type           = "std::string",
+         .include        = Include {.kind = IncludeKind::STANDARD, .path = "string"},
+         .transfer       = tree::Transfer::MOVE},
+        {.attribute_type = tree::Definition::AttributeType::BOOL,
+         .type           = "bool",
+         .include        = std::nullopt,
+         .transfer       = tree::Transfer::COPY_TRIVIAL},
+        {.attribute_type = tree::Definition::AttributeType::SIZE,
+         .type           = "std::size_t",
+         .include        = Include {.kind = IncludeKind::STANDARD, .path = "cstddef"},
+         .transfer       = tree::Transfer::COPY_TRIVIAL},
+        {.attribute_type = tree::Definition::AttributeType::PRECISION,
+         .type           = "core::Precision",
+         .include =
+             Include {.kind = IncludeKind::PROJECT, .path = "ance/core/Precision.h"},
+         .transfer = tree::Transfer::COPY_TRIVIAL},
+        {.attribute_type = tree::Definition::AttributeType::UNARY_OPERATOR,
+         .type           = "core::UnaryOperator",
+         .include =
+             Include {.kind = IncludeKind::PROJECT, .path = "ance/core/UnaryOperator.h"},
+         .transfer = tree::Transfer::COPY_TRIVIAL},
+        {.attribute_type = tree::Definition::AttributeType::BINARY_OPERATOR,
+         .type           = "core::BinaryOperator",
+         .include =
+             Include {.kind = IncludeKind::PROJECT, .path = "ance/core/BinaryOperator.h"},
+         .transfer = tree::Transfer::COPY_TRIVIAL},
+        {.attribute_type = tree::Definition::AttributeType::VARIABILITY_MODIFIER,
+         .type           = "core::VariabilityModifier",
+         .include =
+             Include {
+                 .kind = IncludeKind::PROJECT,
+                 .path = "ance/core/VariabilityModifier.h"
+             },
+         .transfer = tree::Transfer::COPY_TRIVIAL},
+        {.attribute_type = tree::Definition::AttributeType::INTRINSIC,
+         .type           = "core::Intrinsic",
+         .include =
+             Include {.kind = IncludeKind::PROJECT, .path = "ance/core/Intrinsic.h"},
+         .transfer = tree::Transfer::COPY_TRIVIAL},
+        {.attribute_type = tree::Definition::AttributeType::OCCURRENCE,
+         .type           = "core::Occurrence",
+         .include =
+             Include {.kind = IncludeKind::PROJECT, .path = "ance/core/Occurrence.h"},
+         .transfer = tree::Transfer::COPY_TRIVIAL},
+    }};
+
     std::vector<std::string> splitLines(std::string const& text)
     {
         std::vector<std::string> lines;
@@ -29,121 +130,39 @@ namespace
         tree::Model&                                 model
     )
     {
-        switch (definition.type)
+        auto const iterator = std::ranges::find_if(
+            ATTRIBUTE_SPECIFICATIONS,
+            [&](AttributeSpecification const& specification) {
+                return specification.attribute_type == definition.type;
+            }
+        );
+
+        if (iterator == ATTRIBUTE_SPECIFICATIONS.end())
         {
-            case tree::Definition::AttributeType::ACCESS_MODIFIER:
-                model.project_includes.insert("ance/core/AccessModifier.h");
-                return {
-                    .name     = definition.name,
-                    .type     = "core::AccessModifier",
-                    .transfer = tree::Transfer::COPY_TRIVIAL
-                };
-
-            case tree::Definition::AttributeType::EXECUTION_MODIFIER:
-                model.project_includes.insert("ance/core/ExecutionModifier.h");
-                return {
-                    .name     = definition.name,
-                    .type     = "core::ExecutionModifier",
-                    .transfer = tree::Transfer::COPY_TRIVIAL
-                };
-
-            case tree::Definition::AttributeType::IDENTIFIER:
-                model.project_includes.insert("ance/core/Identifier.h");
-                return {
-                    .name     = definition.name,
-                    .type     = "core::Identifier",
-                    .transfer = tree::Transfer::MOVE
-                };
-
-            case tree::Definition::AttributeType::ASSIGNER:
-                model.project_includes.insert("ance/core/Assigner.h");
-                return {
-                    .name     = definition.name,
-                    .type     = "core::Assigner",
-                    .transfer = tree::Transfer::COPY_TRIVIAL
-                };
-
-            case tree::Definition::AttributeType::LOCATION:
-                model.project_includes.insert("ance/core/Location.h");
-                return {
-                    .name     = definition.name,
-                    .type     = "core::Location",
-                    .transfer = tree::Transfer::COPY
-                };
-
-            case tree::Definition::AttributeType::STRING:
-                model.standard_includes.insert("string");
-                return {
-                    .name     = definition.name,
-                    .type     = "std::string",
-                    .transfer = tree::Transfer::MOVE
-                };
-
-            case tree::Definition::AttributeType::BOOL:
-                return {
-                    .name     = definition.name,
-                    .type     = "bool",
-                    .transfer = tree::Transfer::COPY_TRIVIAL
-                };
-
-            case tree::Definition::AttributeType::SIZE:
-                model.standard_includes.insert("cstddef");
-                return {
-                    .name     = definition.name,
-                    .type     = "std::size_t",
-                    .transfer = tree::Transfer::COPY_TRIVIAL
-                };
-
-            case tree::Definition::AttributeType::PRECISION:
-                model.project_includes.insert("ance/core/Precision.h");
-                return {
-                    .name     = definition.name,
-                    .type     = "core::Precision",
-                    .transfer = tree::Transfer::COPY_TRIVIAL
-                };
-
-            case tree::Definition::AttributeType::UNARY_OPERATOR:
-                model.project_includes.insert("ance/core/UnaryOperator.h");
-                return {
-                    .name     = definition.name,
-                    .type     = "core::UnaryOperator",
-                    .transfer = tree::Transfer::COPY_TRIVIAL
-                };
-
-            case tree::Definition::AttributeType::BINARY_OPERATOR:
-                model.project_includes.insert("ance/core/BinaryOperator.h");
-                return {
-                    .name     = definition.name,
-                    .type     = "core::BinaryOperator",
-                    .transfer = tree::Transfer::COPY_TRIVIAL
-                };
-
-            case tree::Definition::AttributeType::VARIABILITY_MODIFIER:
-                model.project_includes.insert("ance/core/VariabilityModifier.h");
-                return {
-                    .name     = definition.name,
-                    .type     = "core::VariabilityModifier",
-                    .transfer = tree::Transfer::COPY_TRIVIAL
-                };
-
-            case tree::Definition::AttributeType::INTRINSIC:
-                model.project_includes.insert("ance/core/Intrinsic.h");
-                return {
-                    .name     = definition.name,
-                    .type     = "core::Intrinsic",
-                    .transfer = tree::Transfer::COPY_TRIVIAL
-                };
-
-            case tree::Definition::AttributeType::OCCURRENCE:
-                model.project_includes.insert("ance/core/Occurrence.h");
-                return {
-                    .name     = definition.name,
-                    .type     = "core::Occurrence",
-                    .transfer = tree::Transfer::COPY_TRIVIAL
-                };
+            throw std::invalid_argument("Unknown attribute type");
         }
 
-        throw std::invalid_argument("Unknown attribute type");
+        if (iterator->include.has_value())
+        {
+            switch (iterator->include->kind)
+            {
+                case IncludeKind::STANDARD:
+                    model.standard_includes.emplace(iterator->include->path);
+                    break;
+
+                case IncludeKind::PROJECT:
+                    model.project_includes.emplace(iterator->include->path);
+                    break;
+            }
+        }
+
+        return {
+            .name     = definition.name,
+            .type     = std::string(iterator->type),
+            .raw_type = std::string(iterator->type),
+            .kind     = tree::MemberKind::ATTRIBUTE,
+            .transfer = iterator->transfer
+        };
     }
 
     tree::Member convertOwnedMember(
@@ -183,6 +202,8 @@ namespace
         return {
             .name         = definition.name,
             .type         = full_type,
+            .raw_type     = definition.type,
+            .kind         = tree::MemberKind::OWNED,
             .transfer     = tree::Transfer::MOVE,
             .multiplicity = definition.multiplicity,
             .is_child     = is_child_node
@@ -207,6 +228,8 @@ namespace
                 return {
                     .name     = definition.name,
                     .type     = definition.type,
+                    .raw_type = definition.type,
+                    .kind     = tree::MemberKind::REFERENCE,
                     .transfer = definition.is_const ? tree::Transfer::REFERENCE
                                                     : tree::Transfer::MUTABLE_REFERENCE,
                     .multiplicity = definition.multiplicity
@@ -219,6 +242,8 @@ namespace
                     .name     = definition.name,
                     .type     = "utility::List<std::reference_wrapper<" + definition.type
                               + (definition.is_const ? " const" : "") + ">>",
+                    .raw_type = definition.type,
+                    .kind     = tree::MemberKind::REFERENCE,
                     .transfer = tree::Transfer::MOVE,
                     .multiplicity = definition.multiplicity
                 };
@@ -240,16 +265,18 @@ namespace
         {
             std::visit(
                 [&]<typename DefinitionType>(DefinitionType const& definition) {
-                    using Type = std::decay_t<DefinitionType>;
-
                     if constexpr (
-                        std::is_same_v<Type, tree::Definition::AttributeDefinition>
+                        std::is_same_v<
+                            std::decay_t<DefinitionType>,
+                            tree::Definition::AttributeDefinition>
                     )
                     {
                         members.push_back(convertAttributeMember(definition, model));
                     }
                     else if constexpr (
-                        std::is_same_v<Type, tree::Definition::OwnedMemberDefinition>
+                        std::is_same_v<
+                            std::decay_t<DefinitionType>,
+                            tree::Definition::OwnedMemberDefinition>
                     )
                     {
                         members.push_back(
@@ -257,7 +284,9 @@ namespace
                         );
                     }
                     else if constexpr (
-                        std::is_same_v<Type, tree::Definition::ReferenceMemberDefinition>
+                        std::is_same_v<
+                            std::decay_t<DefinitionType>,
+                            tree::Definition::ReferenceMemberDefinition>
                     )
                     {
                         members.push_back(
@@ -322,6 +351,25 @@ namespace
 
         return methods;
     }
+
+    tree::Node buildConcreteNode(
+        tree::Definition::NodeBuilder const& node_builder,
+        std::size_t const                    base_node_index,
+        tree::Model&                         model,
+        std::set<std::string> const&         tree_node_names
+    )
+    {
+        return {
+            .name            = node_builder.name,
+            .description     = splitLines(node_builder.description),
+            .is_abstract     = false,
+            .base_node_index = base_node_index,
+            .category_index  = std::nullopt,
+            .members         = convertMembers(node_builder, model, tree_node_names),
+            .methods         = convertMethods(node_builder.methods),
+            .brief_summary   = node_builder.brief_summary
+        };
+    }
 }
 
 namespace tree
@@ -331,10 +379,14 @@ namespace tree
         Model model;
         model.name = tree_name;
 
+        model.standard_includes.insert("type_traits");
         model.project_includes.insert("ance/core/Location.h");
+        model.project_includes.insert("ance/core/TraceSummary.h");
+        model.project_includes.insert("ance/utility/Empty.h");
 
         if (!builder.categories.empty())
         {
+            model.standard_includes.insert("concepts");
             model.standard_includes.insert("utility");
         }
 
@@ -351,23 +403,17 @@ namespace tree
              .members =
                  {{.name     = "location",
                    .type     = "core::Location",
+                   .raw_type = "core::Location",
+                   .kind     = MemberKind::ATTRIBUTE,
                    .transfer = Transfer::COPY}},
              .methods = {}}
         );
 
         for (Definition::NodeBuilder const& node_builder : builder.nodes)
         {
-            std::size_t const node_index = model.nodes.size();
-            model.top_level_node_indices.push_back(node_index);
-
+            model.top_level_node_indices.push_back(model.nodes.size());
             model.nodes.push_back(
-                {.name            = node_builder.name,
-                 .description     = splitLines(node_builder.description),
-                 .is_abstract     = false,
-                 .base_node_index = ROOT_NODE_INDEX,
-                 .category_index  = std::nullopt,
-                 .members         = convertMembers(node_builder, model, tree_node_names),
-                 .methods         = convertMethods(node_builder.methods)}
+                buildConcreteNode(node_builder, ROOT_NODE_INDEX, model, tree_node_names)
             );
         }
 
@@ -390,18 +436,13 @@ namespace tree
 
             for (Definition::NodeBuilder const& node_builder : category_builder.nodes)
             {
-                std::size_t const node_index = model.nodes.size();
-                node_indices.push_back(node_index);
-
-                model.nodes.push_back(
-                    {.name            = node_builder.name,
-                     .description     = splitLines(node_builder.description),
-                     .is_abstract     = false,
-                     .base_node_index = base_node_index,
-                     .category_index  = std::nullopt,
-                     .members = convertMembers(node_builder, model, tree_node_names),
-                     .methods = convertMethods(node_builder.methods)}
-                );
+                node_indices.push_back(model.nodes.size());
+                model.nodes.push_back(buildConcreteNode(
+                    node_builder,
+                    base_node_index,
+                    model,
+                    tree_node_names
+                ));
             }
 
             model.categories.push_back(
@@ -411,6 +452,8 @@ namespace tree
                  .node_indices        = std::move(node_indices)}
             );
         }
+
+        resolveMemberSummaries(model);
 
         return model;
     }

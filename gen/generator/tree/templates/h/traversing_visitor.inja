@@ -1,0 +1,93 @@
+    template<typename Result>
+    class TraversingVisitor : public Visitor<{{ uniform_visitor_arguments }}>
+    {
+      public:
+        using Base = Visitor<{{ uniform_visitor_arguments }}>;
+        using Base::visit;
+
+        TraversingVisitor() = default;
+
+        [[nodiscard]] virtual Result initial() const = 0;
+        virtual Result combine(Result left, Result right) = 0;
+
+      protected:
+        using Base::doVisit;
+
+        {% for node in nodes %}
+            {% if not node.is_abstract %}
+        Result doVisit({{ node.name }} const& node_{{ snake(node.name) }}) override
+        {
+            (void) node_{{ snake(node.name) }};
+
+            Result result = this->initial();
+
+                {% for member in node.members %}
+                    {% if member.is_child %}
+                        {% if member.multiplicity == "ONE" %}
+            result = this->combine(std::move(result), this->visit(*node_{{ snake(node.name) }}.{{ member.name }}));
+                        {% else if member.multiplicity == "ZERO_OR_ONE" %}
+            if (node_{{ snake(node.name) }}.{{ member.name }}.hasValue())
+            {
+                result = this->combine(std::move(result), this->visit(**node_{{ snake(node.name) }}.{{ member.name }}));
+            }
+                        {% else if member.multiplicity == "ZERO_OR_MORE" %}
+            for (auto const& element : node_{{ snake(node.name) }}.{{ member.name }})
+            {
+                result = this->combine(std::move(result), this->visit(*element));
+            }
+                        {% else %}
+            {{ fail("Unknown multiplicity: " + member.multiplicity) }}
+                        {% endif %}
+
+                    {% endif %}
+                {% endfor %}
+            return result;
+        }
+
+            {% endif %}
+        {% endfor %}
+    };
+
+    template<>
+    class TraversingVisitor<void> : public Visitor<>
+    {
+      public:
+        using Base = Visitor<>;
+        using Base::visit;
+
+        TraversingVisitor() = default;
+
+      protected:
+        using Base::doVisit;
+
+        {% for node in nodes %}
+            {% if not node.is_abstract %}
+        void doVisit({{ node.name }} const& node_{{ snake(node.name) }}) override
+        {
+            (void) node_{{ snake(node.name) }};
+
+                {% for member in node.members %}
+                    {% if member.is_child %}
+                        {% if member.multiplicity == "ONE" %}
+            this->visit(*node_{{ snake(node.name) }}.{{ member.name }});
+                        {% else if member.multiplicity == "ZERO_OR_ONE" %}
+            if (node_{{ snake(node.name) }}.{{ member.name }}.hasValue())
+            {
+                this->visit(**node_{{ snake(node.name) }}.{{ member.name }});
+            }
+                        {% else if member.multiplicity == "ZERO_OR_MORE" %}
+            for (auto const& element : node_{{ snake(node.name) }}.{{ member.name }})
+            {
+                this->visit(*element);
+            }
+                        {% else %}
+            {{ fail("Unknown multiplicity: " + member.multiplicity) }}
+                        {% endif %}
+
+                    {% endif %}
+                {% endfor %}
+        }
+
+            {% endif %}
+        {% endfor %}
+    };

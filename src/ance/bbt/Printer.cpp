@@ -19,7 +19,10 @@ struct ance::bbt::Printer::Implementation
         explicit BBT(std::ostream& out) : Printer(out) {}
         ~BBT() override = default;
 
-        void visit(Flows const& flows) override
+      protected:
+        using Visitor::doVisit;
+
+        void doVisit(Flows const& flows) override
         {
             for (auto const& flow : flows.flows)
             {
@@ -27,7 +30,7 @@ struct ance::bbt::Printer::Implementation
             }
         }
 
-        void visit(UnorderedScope const& scope) override
+        void doVisit(UnorderedScope const& scope) override
         {
             for (auto const& flow : scope.flows)
             {
@@ -35,7 +38,7 @@ struct ance::bbt::Printer::Implementation
             }
         }
 
-        void visit(Flow const& flow) override
+        void doVisit(Flow const& flow) override
         {
             auto [_, inserted] = printed_flows_.insert(&flow);
             if (!inserted) return;
@@ -71,7 +74,7 @@ struct ance::bbt::Printer::Implementation
             flow_depth_--;
         }
 
-        void visit(BasicBlock const& block) override
+        void doVisit(BasicBlock const& block) override
         {
             print("block ");
             print(std::to_string(block.id));
@@ -99,17 +102,17 @@ struct ance::bbt::Printer::Implementation
             line();
         }
 
-        void visit(ErrorLink const&) override
+        void doVisit(ErrorLink const&) override
         {
             print("/* error */");
         }
 
-        void visit(Return const&) override
+        void doVisit(Return const&) override
         {
             print("return ()");
         }
 
-        void visit(Branch const& branch_link) override
+        void doVisit(Branch const& branch_link) override
         {
             print("branch (");
             print(std::to_string(branch_link.true_branch.id));
@@ -119,14 +122,14 @@ struct ance::bbt::Printer::Implementation
             print(branch_link.condition.id());
         }
 
-        void visit(Jump const& jump_link) override
+        void doVisit(Jump const& jump_link) override
         {
             print("jump (");
             print(std::to_string(jump_link.target.id));
             print(")");
         }
 
-        void visit(Switch const& match_link) override
+        void doVisit(Switch const& match_link) override
         {
             print("switch (");
             print(match_link.condition.id());
@@ -146,24 +149,24 @@ struct ance::bbt::Printer::Implementation
             print("}");
         }
 
-        void visit(ErrorStatement const&) override
+        void doVisit(ErrorStatement const&) override
         {
             print("// error");
         }
 
-        void visit(Pass const&) override
+        void doVisit(Pass const&) override
         {
             print("pass;");
         }
 
-        void visit(Assert const& assert) override
+        void doVisit(Assert const& assert) override
         {
             print("assert ");
             print(assert.condition.id());
             print(";");
         }
 
-        void visit(Store const& store) override
+        void doVisit(Store const& store) override
         {
             print("store ");
             print(store.value.id());
@@ -172,7 +175,7 @@ struct ance::bbt::Printer::Implementation
             print(";");
         }
 
-        void visit(Access const& access) override
+        void doVisit(Access const& access) override
         {
             print(access.destination.id());
             print(" ");
@@ -182,14 +185,14 @@ struct ance::bbt::Printer::Implementation
             print(";");
         }
 
-        void visit(Temporary const& temporary) override
+        void doVisit(Temporary const& temporary) override
         {
             print("temporary ");
             print(temporary.id());
             print(";");
         }
 
-        void visit(Dereference const& dereference) override
+        void doVisit(Dereference const& dereference) override
         {
             print(dereference.destination.id());
             print(" ");
@@ -199,7 +202,7 @@ struct ance::bbt::Printer::Implementation
             print(";");
         }
 
-        void visit(Intrinsic const& intrinsic) override
+        void doVisit(Intrinsic const& intrinsic) override
         {
             print(intrinsic.destination.id());
             print(" ");
@@ -218,7 +221,7 @@ struct ance::bbt::Printer::Implementation
             print(");");
         }
 
-        void visit(Call const& call) override
+        void doVisit(Call const& call) override
         {
             print(call.destination.id());
             print(" ");
@@ -236,7 +239,7 @@ struct ance::bbt::Printer::Implementation
             print(");");
         }
 
-        void visit(Subscript const& subscript) override
+        void doVisit(Subscript const& subscript) override
         {
             print(subscript.destination.id());
             print(" ");
@@ -248,7 +251,7 @@ struct ance::bbt::Printer::Implementation
             print("];");
         }
 
-        void visit(FunctionConstructor const& function_constructor) override
+        void doVisit(FunctionConstructor const& function_constructor) override
         {
             print(function_constructor.destination.id());
             print(" ");
@@ -277,7 +280,7 @@ struct ance::bbt::Printer::Implementation
             nested_flows_to_print_.push(function_constructor.body.get());
         }
 
-        void visit(Constant const& constant) override
+        void doVisit(Constant const& constant) override
         {
             print(constant.destination.id());
             print(" ");
@@ -287,7 +290,7 @@ struct ance::bbt::Printer::Implementation
             print(";");
         }
 
-        void visit(Default const& default_value) override
+        void doVisit(Default const& default_value) override
         {
             print(default_value.destination.id());
             print(" ");
@@ -297,7 +300,7 @@ struct ance::bbt::Printer::Implementation
             print(");");
         }
 
-        void visit(CurrentScope const& current_scope) override
+        void doVisit(CurrentScope const& current_scope) override
         {
             print(current_scope.destination.id());
             print(" ");
@@ -305,7 +308,7 @@ struct ance::bbt::Printer::Implementation
             print(" scope;");
         }
 
-        void visit(
+        void doVisit(
             GetUnaryOperatorFunctionIdentifier const&
                 get_unary_operator_function_identifier
         ) override
@@ -320,7 +323,7 @@ struct ance::bbt::Printer::Implementation
             print(");");
         }
 
-        void visit(
+        void doVisit(
             GetBinaryOperatorFunctionIdentifier const&
                 get_binary_operator_function_identifier
         ) override
@@ -337,7 +340,7 @@ struct ance::bbt::Printer::Implementation
             print(");");
         }
 
-        void visit(TypeOf const& type_of) override
+        void doVisit(TypeOf const& type_of) override
         {
             print(type_of.destination.id());
             print(" ");
@@ -353,7 +356,7 @@ struct ance::bbt::Printer::Implementation
             print(");");
         }
 
-        void visit(ArrayTypeConstructor const& create_array_type) override
+        void doVisit(ArrayTypeConstructor const& create_array_type) override
         {
             print(create_array_type.destination.id());
             print(" ");
@@ -365,7 +368,7 @@ struct ance::bbt::Printer::Implementation
             print("];");
         }
 
-        void visit(ArrayConstructor const& array_constructor) override
+        void doVisit(ArrayConstructor const& array_constructor) override
         {
             print(array_constructor.destination.id());
             print(" ");
@@ -388,17 +391,17 @@ struct ance::bbt::Printer::Implementation
             print("];");
         }
 
-        void visit(OrderedScopeEnter const&) override
+        void doVisit(OrderedScopeEnter const&) override
         {
             print("scope enter");
         }
 
-        void visit(OrderedScopeExit const&) override
+        void doVisit(OrderedScopeExit const&) override
         {
             print("scope exit");
         }
 
-        void visit(SetReturnValue const& set_return_value) override
+        void doVisit(SetReturnValue const& set_return_value) override
         {
             print("return ");
             print(core::Assigner::MOVE_ASSIGNMENT);
@@ -407,7 +410,7 @@ struct ance::bbt::Printer::Implementation
             print(";");
         }
 
-        void visit(SwitchCase const& switch_case) override
+        void doVisit(SwitchCase const& switch_case) override
         {
             print("(");
             print(std::to_string(switch_case.target.id));
@@ -423,7 +426,7 @@ struct ance::bbt::Printer::Implementation
             }
         }
 
-        void visit(Parameter const& parameter) override
+        void doVisit(Parameter const& parameter) override
         {
             print("(");
             print(parameter.type.id());

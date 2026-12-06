@@ -1,7 +1,10 @@
 #ifndef ANCE_CORE_ACCESSMODIFIER_H
 #define ANCE_CORE_ACCESSMODIFIER_H
 
+#include <ostream>
 #include <string>
+
+#include "Diagnostic.h"
 
 class Storage;
 
@@ -11,6 +14,8 @@ namespace ance::core
     class AccessModifier
     {
       public:
+        ENABLE_AS_DIAGNOSTIC_PARAMETER;
+
         enum Value : uint8_t
         {
             PUBLIC_ACCESS,
@@ -28,6 +33,11 @@ namespace ance::core
         /// Get this access modifier as a string.
         /// @return The string.
         [[nodiscard]] std::string toString() const;
+
+        friend std::ostream& operator<<(
+            std::ostream&         out,
+            AccessModifier const& access_modifier
+        );
 
       private:
         Value value_;

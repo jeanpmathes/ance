@@ -54,6 +54,7 @@
                     tree::Definition::Multiplicity::ZERO_OR_MORE
                 );
                 node.owned("Link", "link");
+                node.briefSummary("id");
             }
         )
         // todo: do not forget that the patterns should become compiletime-only at some point
@@ -82,6 +83,7 @@
             [](auto& node) {
                 node.attribute(tree::Definition::AttributeType::IDENTIFIER, "identifier");
                 node.reference("Temporary", "type");
+                node.briefSummaryFromFullSummary();
             }
         )
         .category(
@@ -176,6 +178,7 @@
                             "identifier"
                         );
                         node.method("[[nodiscard]] std::string id() const");
+                        node.briefSummaryFromContext();
                     }
                 )
                 .node(

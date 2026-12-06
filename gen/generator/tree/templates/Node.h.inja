@@ -31,7 +31,24 @@ namespace ance::{{ name }}
 
 {% include "h/nodes.inja" %}
 
+{% set uniform_visitor_arguments = "Result" %}
+{% for index in range(length(categories) + length(top_level_node_indices) - 1) %}
+    {% set uniform_visitor_arguments = uniform_visitor_arguments + ", Result" %}
+{% endfor %}
 {% include "h/visitor.inja" %}
+
+{% include "h/direct_visitor.inja" %}
+
+{% include "h/traversing_visitor.inja" %}
+}
+
+#if __has_include("ance/{{ name }}/Node.inc.h")
+#include "ance/{{ name }}/Node.inc.h"
+#endif
+
+namespace ance::{{ name }}
+{
+{% include "h/summary.inja" %}
 }
 
 #endif

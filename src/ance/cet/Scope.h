@@ -98,8 +98,9 @@ namespace ance::cet
         [[nodiscard]] FindResult  find(core::Identifier const& identifier);
         [[nodiscard]] EraseResult erase(core::Identifier const& identifier);
 
-        Temporary& createTemporary(bbt::Temporary const& bbt_temporary);
-        Temporary& getTemporary(bbt::Temporary const& bbt_temporary);
+        Temporary&         createTemporary(bbt::Temporary const& bbt_temporary);
+        Temporary&         getTemporary(bbt::Temporary const& bbt_temporary);
+        [[nodiscard]] bool containsTemporary(bbt::Temporary const& bbt_temporary) const;
 
         Scope& addChildScope(utility::Owned<Scope> child_scope);
         void   removeChildScope(Scope& scope);
@@ -111,8 +112,8 @@ namespace ance::cet
         virtual void                     onDeclare(utility::Owned<Variable> variable) = 0;
         [[nodiscard]] virtual FindResult onFind(core::Identifier const& identifier)   = 0;
         [[nodiscard]] virtual bool       onContains(
-                  core::Identifier const& identifier
-              ) const = 0;
+            core::Identifier const& identifier
+        ) const = 0;
         [[nodiscard]] virtual bool onErase(core::Identifier const& identifier);
 
         [[nodiscard]] virtual bool isOrdered() const;
@@ -210,7 +211,6 @@ namespace ance::cet
         std::vector<utility::Owned<Variable>>                        all_variables_ = {};
         std::map<core::Identifier, std::reference_wrapper<Variable>> variables_     = {};
     };
-
 }
 
 #endif

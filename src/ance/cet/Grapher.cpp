@@ -14,7 +14,10 @@ struct ance::cet::Grapher::Implementation
         explicit CET(std::ostream& out) : Grapher(out) {}
         ~CET() override = default;
 
-        void visit(Unit const&) override
+      protected:
+        using DirectVisitor::doVisit;
+
+        void doVisit(Unit const&) override
         {
             beginGraph();
 

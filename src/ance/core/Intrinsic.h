@@ -4,7 +4,8 @@
 #include <optional>
 #include <ostream>
 
-#include "ance/core/Identifier.h"
+#include "Diagnostic.h"
+#include "Identifier.h"
 
 namespace ance::core
 {
@@ -12,6 +13,8 @@ namespace ance::core
     class Intrinsic
     {
       public:
+        ENABLE_AS_DIAGNOSTIC_PARAMETER;
+
         enum Value
         {
             /// Does nothing.
@@ -237,6 +240,8 @@ namespace ance::core
 
         /// Attempts to look up an intrinsic by its string name.
         static std::optional<Intrinsic> fromString(std::string const& name);
+
+        friend std::ostream& operator<<(std::ostream& out, Intrinsic const& intrinsic);
 
       private:
         Value value_;

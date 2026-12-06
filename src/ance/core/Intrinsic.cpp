@@ -128,3 +128,8 @@ std::optional<ance::core::Intrinsic> ance::core::Intrinsic::fromString(
 
     return std::nullopt;
 }
+
+std::ostream& ance::core::operator<<(std::ostream& out, Intrinsic const& intrinsic)
+{
+    return out << intrinsic.toString();
+}

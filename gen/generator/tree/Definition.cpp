@@ -156,6 +156,29 @@ namespace tree
         return *this;
     }
 
+    Definition::NodeBuilder& Definition::NodeBuilder::briefSummary(
+        std::string const& expression
+    )
+    {
+        brief_summary = BriefSummaryFromExpression {.expression = expression};
+
+        return *this;
+    }
+
+    Definition::NodeBuilder& Definition::NodeBuilder::briefSummaryFromContext()
+    {
+        brief_summary = BriefSummaryFromContext {};
+
+        return *this;
+    }
+
+    Definition::NodeBuilder& Definition::NodeBuilder::briefSummaryFromFullSummary()
+    {
+        brief_summary = BriefSummaryFromFullSummary {};
+
+        return *this;
+    }
+
     Definition::Definition(TreeBuilder const& builder) : builder_(builder)
     {
         std::filesystem::path const source_file = builder.location.file_name();

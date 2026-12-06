@@ -52,3 +52,8 @@ std::string ance::core::Occurrence::toString() const
 
     throw std::invalid_argument("Invalid occurrence");
 }
+
+std::ostream& ance::core::operator<<(std::ostream& out, Occurrence const& occurrence)
+{
+    return out << occurrence.toString();
+}

@@ -26,7 +26,8 @@ namespace ance::{{ name }}
 
         {% endif %}
     {% endfor %}
-#if __has_include("ance/{{ name }}/Node.inc")
-#include "ance/{{ name }}/Node.inc"
-#endif
 }
+
+#if __has_include("ance/{{ name }}/Node.inc.cpp")
+#include "ance/{{ name }}/Node.inc.cpp"
+#endif

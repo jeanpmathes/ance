@@ -5,6 +5,7 @@
 
 #include <filesystem>
 #include <functional>
+#include <optional>
 #include <source_location>
 #include <string>
 #include <variant>
@@ -124,6 +125,24 @@ namespace tree
             OwnedMemberDefinition,
             ReferenceMemberDefinition>;
 
+        struct BriefSummaryFromExpression
+        {
+            std::string expression;
+        };
+
+        struct BriefSummaryFromContext
+        {
+        };
+
+        struct BriefSummaryFromFullSummary
+        {
+        };
+
+        using BriefSummary = std::variant<
+            BriefSummaryFromExpression,
+            BriefSummaryFromContext,
+            BriefSummaryFromFullSummary>;
+
         struct NodeBuilder
         {
             std::string name;
@@ -131,6 +150,8 @@ namespace tree
 
             std::vector<MemberDefinition> members = {};
             std::vector<MethodDefinition> methods = {};
+
+            std::optional<BriefSummary> brief_summary = std::nullopt;
 
             NodeBuilder& attribute(
                 AttributeType      attribute_type,
@@ -155,6 +176,10 @@ namespace tree
                 bool               is_const     = true
             );
             NodeBuilder& method(std::string const& signature);
+
+            NodeBuilder& briefSummary(std::string const& expression);
+            NodeBuilder& briefSummaryFromContext();
+            NodeBuilder& briefSummaryFromFullSummary();
         };
 
         explicit(false) Definition(TreeBuilder const& builder);

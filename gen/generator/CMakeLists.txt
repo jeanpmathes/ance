@@ -5,6 +5,7 @@ add_executable(ance_generator
         tree/Definition.cpp
         tree/Emitter.cpp
         tree/Model.cpp
+        tree/MemberSummaries.cpp
         utility/Strings.cpp
 )
 

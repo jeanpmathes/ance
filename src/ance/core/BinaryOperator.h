@@ -1,7 +1,10 @@
 #ifndef ANCE_CORE_BINARYOPERATOR_H_
 #define ANCE_CORE_BINARYOPERATOR_H_
 
+#include <ostream>
 #include <string>
+
+#include "Diagnostic.h"
 
 namespace ance::core
 {
@@ -9,6 +12,8 @@ namespace ance::core
     class BinaryOperator
     {
       public:
+        ENABLE_AS_DIAGNOSTIC_PARAMETER;
+
         enum Value
         {
             /// Any unspecified operator, used as a default value for error handling and such.
@@ -64,6 +69,11 @@ namespace ance::core
 
         [[nodiscard]] std::string toString() const;
         [[nodiscard]] std::string toShortName() const;
+
+        friend std::ostream& operator<<(
+            std::ostream&         out,
+            BinaryOperator const& binary_operator
+        );
 
       private:
         Value value_;

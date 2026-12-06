@@ -123,7 +123,10 @@ namespace
             return data_;
         }
 
-        void visit(ance::bbt::BasicBlock const& basic_block) override
+      protected:
+        using DirectVisitor::doVisit;
+
+        void doVisit(ance::bbt::BasicBlock const& basic_block) override
         {
             for (auto const& statement : basic_block.statements)
             {
@@ -133,23 +136,23 @@ namespace
             visit(*basic_block.link);
         }
 
-        void visit(ance::bbt::Return const&) override
+        void doVisit(ance::bbt::Return const&) override
         {
             // A return ends the path.
         }
 
-        void visit(ance::bbt::Branch const& branch_link) override
+        void doVisit(ance::bbt::Branch const& branch_link) override
         {
             data_.successors.emplace_back(&branch_link.true_branch);
             data_.successors.emplace_back(&branch_link.false_branch);
         }
 
-        void visit(ance::bbt::Jump const& jump_link) override
+        void doVisit(ance::bbt::Jump const& jump_link) override
         {
             data_.successors.emplace_back(&jump_link.target);
         }
 
-        void visit(ance::bbt::Switch const& switch_link) override
+        void doVisit(ance::bbt::Switch const& switch_link) override
         {
             for (auto const& switch_case : switch_link.cases)
             {

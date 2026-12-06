@@ -25,3 +25,18 @@ std::string ance::core::Assigner::getSymbol() const
             return "";
     }
 }
+
+std::ostream& ance::core::operator<<(std::ostream& out, Assigner const& assigner)
+{
+    switch (assigner.value_)
+    {
+        case Assigner::COPY_ASSIGNMENT:
+        case Assigner::MOVE_ASSIGNMENT:
+            return out << assigner.getSymbol();
+
+        case Assigner::UNSPECIFIED:
+            return out << "unspecified";
+    }
+
+    return out << "unknown";
+}

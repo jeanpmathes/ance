@@ -13,7 +13,10 @@ struct ance::cet::Printer::Implementation
         explicit CET(std::ostream& out) : Printer(out) {}
         ~CET() override = default;
 
-        void visit(Unit const&) override
+      protected:
+        using Visitor::doVisit;
+
+        void doVisit(Unit const&) override
         {
             print("unit:");
             line();

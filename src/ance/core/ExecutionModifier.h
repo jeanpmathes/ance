@@ -1,7 +1,10 @@
 #ifndef ANCE_CORE_EXECUTIONMODIFIER_H
 #define ANCE_CORE_EXECUTIONMODIFIER_H
 
+#include <ostream>
 #include <string>
+
+#include "Diagnostic.h"
 
 class Storage;
 
@@ -11,6 +14,8 @@ namespace ance::core
     class ExecutionModifier
     {
       public:
+        ENABLE_AS_DIAGNOSTIC_PARAMETER;
+
         enum Value : uint8_t
         {
             /// The code will run at compile-time.
@@ -40,7 +45,13 @@ namespace ance::core
                  /// @return The string.
                  [[nodiscard]] std::string toString() const;
 
-               private:
+                 /// Writes the execution mode, or "any" where toString() is empty.
+        friend std::ostream& operator<<(
+            std::ostream&            out,
+            ExecutionModifier const& execution_modifier
+        );
+
+      private:
         Value value_;
     };
 }

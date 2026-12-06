@@ -24,7 +24,10 @@ struct ance::ast::Printer::Implementation
 
         using Printer::print;
 
-        void visit(File const& file) override
+      protected:
+        using Visitor::doVisit;
+
+        void doVisit(File const& file) override
         {
             bool first = true;
 
@@ -38,18 +41,18 @@ struct ance::ast::Printer::Implementation
             }
         }
 
-        void visit(ErrorDeclaration const&) override
+        void doVisit(ErrorDeclaration const&) override
         {
             print("// error");
         }
 
-        void visit(RunnableDeclaration const& runnable) override
+        void doVisit(RunnableDeclaration const& runnable) override
         {
             print("do ");
             print(*runnable.body);
         }
 
-        void visit(NameDeclaration const& variable_declaration) override
+        void doVisit(NameDeclaration const& variable_declaration) override
         {
             print(variable_declaration.access_modifier);
             print(" ");
@@ -72,7 +75,7 @@ struct ance::ast::Printer::Implementation
             print(";");
         }
 
-        void visit(FunctionDeclaration const& function_declaration) override
+        void doVisit(FunctionDeclaration const& function_declaration) override
         {
             print(function_declaration.access_modifier);
             print(" ");
@@ -108,12 +111,12 @@ struct ance::ast::Printer::Implementation
             visit(*function_declaration.body);
         }
 
-        void visit(ErrorStatement const&) override
+        void doVisit(ErrorStatement const&) override
         {
             print("// error");
         }
 
-        void visit(Block const& block) override
+        void doVisit(Block const& block) override
         {
             if (block.statements.empty())
             {
@@ -135,13 +138,13 @@ struct ance::ast::Printer::Implementation
             print("}");
         }
 
-        void visit(Independent const& independent) override
+        void doVisit(Independent const& independent) override
         {
             visit(*independent.expression);
             print(";");
         }
 
-        void visit(Bind const& bind) override
+        void doVisit(Bind const& bind) override
         {
             print(bind.variability.toBindingKeyword());
             print(" ");
@@ -160,7 +163,7 @@ struct ance::ast::Printer::Implementation
             print(";");
         }
 
-        void visit(Assignment const& assignment) override
+        void doVisit(Assignment const& assignment) override
         {
             visit(*assignment.assignee);
             print(" ");
@@ -170,7 +173,7 @@ struct ance::ast::Printer::Implementation
             print(";");
         }
 
-        void visit(If const& if_statement) override
+        void doVisit(If const& if_statement) override
         {
             print("if ");
             visit(*if_statement.condition);
@@ -186,23 +189,23 @@ struct ance::ast::Printer::Implementation
             }
         }
 
-        void visit(Loop const& loop) override
+        void doVisit(Loop const& loop) override
         {
             print("loop ");
             print(*loop.body);
         }
 
-        void visit(Break const&) override
+        void doVisit(Break const&) override
         {
             print("break;");
         }
 
-        void visit(Continue const&) override
+        void doVisit(Continue const&) override
         {
             print("continue;");
         }
 
-        void visit(Return const& return_statement) override
+        void doVisit(Return const& return_statement) override
         {
             print("return");
             if (return_statement.value.hasValue())
@@ -213,7 +216,7 @@ struct ance::ast::Printer::Implementation
             print(";");
         }
 
-        void visit(While const& while_statement) override
+        void doVisit(While const& while_statement) override
         {
             print("while ");
             visit(*while_statement.condition);
@@ -221,7 +224,7 @@ struct ance::ast::Printer::Implementation
             print(*while_statement.body);
         }
 
-        void visit(Match const& match_statement) override
+        void doVisit(Match const& match_statement) override
         {
             print("match ");
             visit(*match_statement.condition);
@@ -241,26 +244,26 @@ struct ance::ast::Printer::Implementation
             print("}");
         }
 
-        void visit(Erase const& erase) override
+        void doVisit(Erase const& erase) override
         {
             print("erase ");
             print(erase.identifier);
             print(";");
         }
 
-        void visit(Assert const& assert) override
+        void doVisit(Assert const& assert) override
         {
             print("assert ");
             visit(*assert.condition);
             print(";");
         }
 
-        void visit(ErrorExpression const&) override
+        void doVisit(ErrorExpression const&) override
         {
             print("/* error */");
         }
 
-        void visit(And const& and_expression) override
+        void doVisit(And const& and_expression) override
         {
             visit(*and_expression.left);
             if (and_expression.negated) print(" not");
@@ -268,7 +271,7 @@ struct ance::ast::Printer::Implementation
             visit(*and_expression.right);
         }
 
-        void visit(Or const& or_expression) override
+        void doVisit(Or const& or_expression) override
         {
             visit(*or_expression.left);
             if (or_expression.negated) print(" not");
@@ -276,7 +279,7 @@ struct ance::ast::Printer::Implementation
             visit(*or_expression.right);
         }
 
-        void visit(Call const& call) override
+        void doVisit(Call const& call) override
         {
             visit(*call.callee);
             print("(");
@@ -290,7 +293,7 @@ struct ance::ast::Printer::Implementation
             print(")");
         }
 
-        void visit(Subscript const& subscript) override
+        void doVisit(Subscript const& subscript) override
         {
             visit(*subscript.indexed);
             print("[");
@@ -298,7 +301,7 @@ struct ance::ast::Printer::Implementation
             print("]");
         }
 
-        void visit(Lambda const& lambda) override
+        void doVisit(Lambda const& lambda) override
         {
             print("\\[](");
 
@@ -330,7 +333,7 @@ struct ance::ast::Printer::Implementation
             }
         }
 
-        void visit(Intrinsic const& intrinsic_expression) override
+        void doVisit(Intrinsic const& intrinsic_expression) override
         {
             print("intrinsic ");
             visit(*intrinsic_expression.name);
@@ -346,7 +349,7 @@ struct ance::ast::Printer::Implementation
             print(")");
         }
 
-        void visit(TypeOf const& type_of) override
+        void doVisit(TypeOf const& type_of) override
         {
             print("typeof(");
 
@@ -360,7 +363,7 @@ struct ance::ast::Printer::Implementation
             print(")");
         }
 
-        void visit(ArrayTypeConstructor const& array_type) override
+        void doVisit(ArrayTypeConstructor const& array_type) override
         {
             print("[");
             visit(*array_type.element_type);
@@ -369,7 +372,7 @@ struct ance::ast::Printer::Implementation
             print("]");
         }
 
-        void visit(ArrayConstructor const& array_constructor) override
+        void doVisit(ArrayConstructor const& array_constructor) override
         {
             print("[");
 
@@ -389,7 +392,7 @@ struct ance::ast::Printer::Implementation
             print("]");
         }
 
-        void visit(BlockExpression const& block_expression) override
+        void doVisit(BlockExpression const& block_expression) override
         {
             print("{");
             line();
@@ -412,50 +415,50 @@ struct ance::ast::Printer::Implementation
             print("}");
         }
 
-        void visit(Parenthesis const& parenthesis) override
+        void doVisit(Parenthesis const& parenthesis) override
         {
             print("(");
             visit(*parenthesis.contained);
             print(")");
         }
 
-        void visit(Access const& access) override
+        void doVisit(Access const& access) override
         {
             print(access.identifier);
         }
 
-        void visit(Here const&) override
+        void doVisit(Here const&) override
         {
             print("here");
         }
 
-        void visit(UnitLiteral const&) override
+        void doVisit(UnitLiteral const&) override
         {
             print("()");
         }
 
-        void visit(SizeLiteral const& size_literal) override
+        void doVisit(SizeLiteral const& size_literal) override
         {
             print(size_literal.value);
         }
 
-        void visit(FloatingPointLiteral const& literal) override
+        void doVisit(FloatingPointLiteral const& literal) override
         {
             print(literal.value);
             print(literal.precision);
         }
 
-        void visit(StringLiteral const& string_literal) override
+        void doVisit(StringLiteral const& string_literal) override
         {
             print("\"" + string_literal.value + "\"");
         }
 
-        void visit(BoolLiteral const& bool_literal) override
+        void doVisit(BoolLiteral const& bool_literal) override
         {
             print(bool_literal.value ? "true" : "false");
         }
 
-        void visit(IfExpression const& if_expression) override
+        void doVisit(IfExpression const& if_expression) override
         {
             print("if ");
             visit(*if_expression.condition);
@@ -465,7 +468,7 @@ struct ance::ast::Printer::Implementation
             visit(*if_expression.else_expression);
         }
 
-        void visit(MatchExpression const& match_expression) override
+        void doVisit(MatchExpression const& match_expression) override
         {
             print("match ");
             visit(*match_expression.condition);
@@ -491,14 +494,14 @@ struct ance::ast::Printer::Implementation
             print("}");
         }
 
-        void visit(UnaryOperation const& unary_operation) override
+        void doVisit(UnaryOperation const& unary_operation) override
         {
             print(unary_operation.op);
             print(" ");
             visit(*unary_operation.operand);
         }
 
-        void visit(BinaryOperation const& binary_operation) override
+        void doVisit(BinaryOperation const& binary_operation) override
         {
             visit(*binary_operation.left);
             print(" ");
@@ -507,7 +510,7 @@ struct ance::ast::Printer::Implementation
             visit(*binary_operation.right);
         }
 
-        void visit(MatchCase const& match_case) override
+        void doVisit(MatchCase const& match_case) override
         {
             if (!match_case.patterns.empty())
             {
@@ -527,7 +530,7 @@ struct ance::ast::Printer::Implementation
             print(*match_case.body);
         }
 
-        void visit(MatchExpressionCase const& match_case) override
+        void doVisit(MatchExpressionCase const& match_case) override
         {
             if (!match_case.patterns.empty())
             {
@@ -547,7 +550,7 @@ struct ance::ast::Printer::Implementation
             visit(*match_case.result);
         }
 
-        void visit(Parameter const& parameter) override
+        void doVisit(Parameter const& parameter) override
         {
             print(parameter.identifier);
             print(": ");

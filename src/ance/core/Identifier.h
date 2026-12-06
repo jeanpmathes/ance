@@ -5,6 +5,7 @@
 #include <string>
 #include <string_view>
 
+#include "Diagnostic.h"
 #include "Location.h"
 
 class Storage;
@@ -18,6 +19,8 @@ namespace ance::core
         Identifier(std::string_view string, Location const& location);
 
       public:
+        ENABLE_AS_DIAGNOSTIC_PARAMETER;
+
         Identifier(Identifier const& other) = default;
         Identifier(Identifier&& other)      = default;
 
@@ -39,6 +42,7 @@ namespace ance::core
         [[nodiscard]] bool             isEmpty() const;
 
         std::weak_ordering operator<=>(Identifier const& other) const;
+        bool               operator==(Identifier const& other) const;
 
         friend std::ostream& operator<<(std::ostream& os, Identifier const& identifier);
 

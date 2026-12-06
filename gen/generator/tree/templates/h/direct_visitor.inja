@@ -1,0 +1,41 @@
+    template<typename Result>
+    class DirectVisitor : public Visitor<{{ uniform_visitor_arguments }}>
+    {
+      public:
+        using Base = Visitor<{{ uniform_visitor_arguments }}>;
+        using Base::visit;
+
+        DirectVisitor() = default;
+
+      protected:
+        using Base::doVisit;
+
+        {% for node in nodes %}
+            {% if not node.is_abstract %}
+        Result doVisit({{ node.name }} const&) override
+        {
+            return Result {};
+        }
+
+            {% endif %}
+        {% endfor %}
+    };
+
+    template<>
+    class DirectVisitor<void> : public Visitor<>
+    {
+      public:
+        using Base = Visitor<>;
+        using Base::visit;
+
+        DirectVisitor() = default;
+
+      protected:
+        using Base::doVisit;
+
+        {% for node in nodes %}
+            {% if not node.is_abstract %}
+        void doVisit({{ node.name }} const&) override {}
+            {% endif %}
+        {% endfor %}
+    };

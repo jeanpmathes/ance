@@ -1,7 +1,3 @@
-{% set uniform_visitor_arguments = "Result" %}
-{% for index in range(length(categories) + length(top_level_node_indices) - 1) %}
-    {% set uniform_visitor_arguments = uniform_visitor_arguments + ", Result" %}
-{% endfor %}
     template<
         {% for category in categories %}
             {% if not loop.is_first %}, {% endif %}typename {{ category.name }}Result
@@ -25,12 +21,68 @@
         virtual ~Visitor() = default;
 
         {% for category in categories %}
+        // ReSharper disable once CppNotAllPathsReturnValue
+        {{ category.name }}Result visit({{ category.name }} const& node_{{ snake(category.name) }})
+        {
+            preVisit(node_{{ snake(category.name) }});
+
+            if constexpr (std::is_void_v<{{ category.name }}Result>)
+            {
+                doVisit(node_{{ snake(category.name) }});
+                postVisit(node_{{ snake(category.name) }});
+                return;
+            }
+            else
+            {
+                {{ category.name }}Result result = doVisit(node_{{ snake(category.name) }});
+                postVisit(node_{{ snake(category.name) }});
+                return result;
+            }
+        }
+
+        {% endfor %}
+        {% for node_index in top_level_node_indices %}
+            {% set node = at(nodes, node_index) %}
+        // ReSharper disable once CppNotAllPathsReturnValue
+        {{ node.name }}Result visit({{ node.name }} const& node_{{ snake(node.name) }})
+        {
+            preVisit(node_{{ snake(node.name) }});
+
+            if constexpr (std::is_void_v<{{ node.name }}Result>)
+            {
+                doVisit(node_{{ snake(node.name) }});
+                postVisit(node_{{ snake(node.name) }});
+                return;
+            }
+            else
+            {
+                {{ node.name }}Result result = doVisit(node_{{ snake(node.name) }});
+                postVisit(node_{{ snake(node.name) }});
+                return result;
+            }
+        }
+
+        {% endfor %}
+      protected:
+        {% for category in categories %}
+        virtual void preVisit({{ category.name }} const&) {}
+        virtual void postVisit({{ category.name }} const&) {}
+
+        {% endfor %}
+        {% for node_index in top_level_node_indices %}
+            {% set node = at(nodes, node_index) %}
+        virtual void preVisit({{ node.name }} const&) {}
+        virtual void postVisit({{ node.name }} const&) {}
+
+        {% endfor %}
+        {% for category in categories %}
             {% for node_index in category.node_indices %}
                 {% set node = at(nodes, node_index) %}
-        virtual {{ category.name }}Result visit({{ node.name }} const& node_{{ snake(node.name) }}) = 0;
+        virtual {{ category.name }}Result doVisit({{ node.name }} const& node_{{ snake(node.name) }}) = 0;
             {% endfor %}
 
-        virtual {{ category.name }}Result visit({{ category.name }} const& node_{{ snake(category.name) }})
+        // ReSharper disable once CppNotAllPathsReturnValue
+        virtual {{ category.name }}Result doVisit({{ category.name }} const& node_{{ snake(category.name) }})
         {
             switch (node_{{ snake(category.name) }}.kind())
             {
@@ -38,7 +90,7 @@
                 {% set node = at(nodes, node_index) %}
                 case {{ category.name }}::Kind::{{ upper(snake(node.name)) }}:
                     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-static-cast-downcast)
-                    return visit(static_cast<{{ node.name }} const&>(node_{{ snake(category.name) }}));
+                    return doVisit(static_cast<{{ node.name }} const&>(node_{{ snake(category.name) }}));
             {% endfor %}
             }
 
@@ -48,134 +100,6 @@
         {% endfor %}
         {% for node_index in top_level_node_indices %}
             {% set node = at(nodes, node_index) %}
-        virtual {{ node.name }}Result visit({{ node.name }} const& node_{{ snake(node.name) }}) = 0;
-        {% endfor %}
-    };
-
-    template<typename Result>
-    class DirectVisitor : public Visitor<{{ uniform_visitor_arguments }}>
-    {
-      public:
-        using Base = Visitor<{{ uniform_visitor_arguments }}>;
-        using Base::visit;
-
-        DirectVisitor() = default;
-
-        {% for node in nodes %}
-            {% if not node.is_abstract %}
-        Result visit({{ node.name }} const&) override
-        {
-            return Result {};
-        }
-
-            {% endif %}
-        {% endfor %}
-    };
-
-    template<>
-    class DirectVisitor<void> : public Visitor<>
-    {
-      public:
-        using Base = Visitor;
-        using Base::visit;
-
-        DirectVisitor() = default;
-
-        {% for node in nodes %}
-            {% if not node.is_abstract %}
-        void visit({{ node.name }} const&) override {}
-            {% endif %}
-        {% endfor %}
-    };
-
-    template<typename Result>
-    class TraversingVisitor : public Visitor<{{ uniform_visitor_arguments }}>
-    {
-      public:
-        using Base = Visitor<{{ uniform_visitor_arguments }}>;
-        using Base::visit;
-
-        TraversingVisitor() = default;
-
-        [[nodiscard]] virtual Result initial() const = 0;
-        virtual Result combine(Result left, Result right) = 0;
-
-        {% for node in nodes %}
-            {% if not node.is_abstract %}
-                {% set parameter_name = "node_" + snake(node.name) %}
-        Result visit({{ node.name }} const& {{ parameter_name }}) override
-        {
-            (void) {{ parameter_name }};
-
-            Result result = this->initial();
-
-                {% for member in node.members %}
-                    {% if member.is_child %}
-                        {% set owner = parameter_name + "." + member.name %}
-                        {% if member.multiplicity == "ONE" %}
-            result = this->combine(std::move(result), this->visit(*{{ owner }}));
-                        {% else if member.multiplicity == "ZERO_OR_ONE" %}
-            if ({{ owner }}.hasValue())
-            {
-                result = this->combine(std::move(result), this->visit(**{{ owner }}));
-            }
-                        {% else if member.multiplicity == "ZERO_OR_MORE" %}
-            for (auto const& element : {{ owner }})
-            {
-                result = this->combine(std::move(result), this->visit(*element));
-            }
-                        {% else %}
-            {{ fail("Unknown multiplicity: " + member.multiplicity) }}
-                        {% endif %}
-
-                    {% endif %}
-                {% endfor %}
-            return result;
-        }
-
-            {% endif %}
-        {% endfor %}
-    };
-
-    template<>
-    class TraversingVisitor<void> : public Visitor<>
-    {
-      public:
-        using Base = Visitor;
-        using Base::visit;
-
-        TraversingVisitor() = default;
-
-        {% for node in nodes %}
-            {% if not node.is_abstract %}
-                {% set parameter_name = "node_" + snake(node.name) %}
-        void visit({{ node.name }} const& {{ parameter_name }}) override
-        {
-            (void) {{ parameter_name }};
-
-                {% for member in node.members %}
-                    {% if member.is_child %}
-                        {% set owner = parameter_name + "." + member.name %}
-                        {% if member.multiplicity == "ONE" %}
-            this->visit(*{{ owner }});
-                        {% else if member.multiplicity == "ZERO_OR_ONE" %}
-            if ({{ owner }}.hasValue())
-            {
-                this->visit(**{{ owner }});
-            }
-                        {% else if member.multiplicity == "ZERO_OR_MORE" %}
-            for (auto const& element : {{ owner }})
-            {
-                this->visit(*element);
-            }
-                        {% else %}
-            {{ fail("Unknown multiplicity: " + member.multiplicity) }}
-                        {% endif %}
-
-                    {% endif %}
-                {% endfor %}
-        }
-
-            {% endif %}
+        virtual {{ node.name }}Result doVisit({{ node.name }} const& node_{{ snake(node.name) }}) = 0;
         {% endfor %}
     };

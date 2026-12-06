@@ -44,3 +44,11 @@ bool ance::core::VariabilityModifier::isConstant() const
 {
     return value_ == CONSTANT;
 }
+
+std::ostream& ance::core::operator<<(
+    std::ostream&              out,
+    VariabilityModifier const& variability_modifier
+)
+{
+    return out << variability_modifier.toBindingKeyword();
+}

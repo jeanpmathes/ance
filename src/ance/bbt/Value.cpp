@@ -358,7 +358,7 @@ namespace ance::bbt
     }
 }
 
-std::ostream& operator<<(std::ostream& out, ance::bbt::Value const& value)
+std::ostream& ance::bbt::operator<<(std::ostream& out, Value const& value)
 {
     return out << value.toString();
 }

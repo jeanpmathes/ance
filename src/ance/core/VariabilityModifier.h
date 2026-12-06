@@ -1,7 +1,10 @@
 #ifndef ANCE_CORE_VARIABILITYMODIFIER_H
 #define ANCE_CORE_VARIABILITYMODIFIER_H
 
+#include <ostream>
 #include <string>
+
+#include "Diagnostic.h"
 
 class Storage;
 
@@ -12,6 +15,8 @@ namespace ance::core
     class VariabilityModifier
     {
       public:
+        ENABLE_AS_DIAGNOSTIC_PARAMETER;
+
         enum Value : uint8_t
         {
             /// Varying of the value is allowed.
@@ -39,6 +44,11 @@ namespace ance::core
 
         [[nodiscard]] bool isVariable() const;
         [[nodiscard]] bool isConstant() const;
+
+        friend std::ostream& operator<<(
+            std::ostream&              out,
+            VariabilityModifier const& variability_modifier
+        );
 
       private:
         Value value_;

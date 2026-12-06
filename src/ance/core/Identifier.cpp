@@ -47,6 +47,11 @@ std::weak_ordering ance::core::Identifier::operator<=>(Identifier const& other) 
     return string_ <=> other.string_;
 }
 
+bool ance::core::Identifier::operator==(Identifier const& other) const
+{
+    return string_ == other.string_;
+}
+
 std::string operator+(std::string const& str, ance::core::Identifier const& identifier)
 {
     return str + std::string(identifier.text());

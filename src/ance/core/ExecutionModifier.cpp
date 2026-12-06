@@ -19,3 +19,21 @@ std::string ance::core::ExecutionModifier::toString() const
 
     return "unknown";
 }
+
+std::ostream& ance::core::operator<<(
+    std::ostream&            out,
+    ExecutionModifier const& execution_modifier
+)
+{
+    switch (execution_modifier.value_)
+    {
+        case ExecutionModifier::COMPILETIME_EXECUTION:
+        case ExecutionModifier::RUNTIME_EXECUTION:
+            return out << execution_modifier.toString();
+
+        case ExecutionModifier::ANY_EXECUTION:
+            return out << "any";
+    }
+
+    return out << "unknown";
+}

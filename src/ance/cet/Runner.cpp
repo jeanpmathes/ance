@@ -9,6 +9,7 @@
 #include <ranges>
 #include <set>
 #include <span>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -29,6 +30,31 @@
 #include "ance/bbt/Segmenter.h"
 #include "ance/bbt/Type.h"
 #include "ance/cet/Node.h"
+
+namespace
+{
+    /// The context for summarizing BBT nodes while running them.
+    struct RunnerTraceContext
+    {
+        ance::cet::Scope& scope;
+
+        /// Shows a temporary with its current value and type, or only its ID if it does not exist in the scope.
+        [[nodiscard]] ance::core::TraceSummary summarizeBriefly(
+            ance::bbt::Temporary const& temporary
+        ) const
+        {
+            ance::core::TraceSummary summary(temporary.id());
+
+            if (!scope.containsTemporary(temporary)) return summary;
+
+            auto const value = scope.getTemporary(temporary).read();
+            summary.add("value", value->toString());
+            summary.add("type", value->type()->name());
+
+            return summary;
+        }
+    };
+}
 
 struct ance::cet::Runner::Implementation
 {
@@ -216,7 +242,7 @@ struct ance::cet::Runner::Implementation
 
         void scheduleCore(utility::Owned<bbt::Flow> flow)
         {
-            bbt::Flow& flow_ref = *flow;
+            bbt::Flow const& flow_ref = *flow;
 
             core_flows_.emplace_back(std::move(flow));
 
@@ -499,7 +525,7 @@ struct ance::cet::Runner::Implementation
             auto result = getCommonType(types);
             if (result.hasValue())
             {
-                if (common_type != nullptr) *common_type = std::move(result.value());
+                if (common_type != nullptr) *common_type = result.value();
 
                 return true;
             }
@@ -531,72 +557,6 @@ struct ance::cet::Runner::Implementation
             }
 
             return false;
-        }
-
-        /// A snapshot of a temporary's ID, value text and type for trace output.
-        struct TemporaryOutput
-        {
-            static constexpr bool diagnostic_parameter = true;
-
-            std::string      id;
-            std::string      value;
-            core::Identifier type;
-
-            friend std::ostream& operator<<(
-                std::ostream&          out,
-                TemporaryOutput const& self
-            )
-            {
-                return out << self.id << "={value=" << self.value
-                           << ", type=" << self.type << "}";
-            }
-        };
-
-        TemporaryOutput temp(bbt::Temporary const& temporary)
-        {
-            if (!reporter_.isTraceEnabled())
-                return {.id = {}, .value = {}, .type = core::Identifier::empty()};
-
-            auto const value = scope().getTemporary(temporary).read();
-
-            return {
-                .id    = temporary.id(),
-                .value = value->toString(),
-                .type  = value->type()->name()
-            };
-        }
-
-        // ReSharper disable once CppMemberFunctionMayBeConst
-        core::Reporter::MessageBuilder trace(
-            std::string_view const link_name,
-            bbt::Link const&       link
-        )
-        {
-            auto message =
-                reporter_.trace(diagnostics::RunLink, core::Location::nowhere());
-
-            message << "visit link " << link_name << " " << link.location << " {block="
-                    << (state_.next != nullptr ? std::to_string(state_.next->id) : "null")
-                    << "}";
-
-            return message;
-        }
-
-        // ReSharper disable once CppMemberFunctionMayBeConst
-        core::Reporter::MessageBuilder trace(
-            std::string_view const statement_name,
-            bbt::Statement const&  statement
-        )
-        {
-            auto message =
-                reporter_.trace(diagnostics::RunStatement, core::Location::nowhere());
-
-            message << "visit statement " << statement_name << " " << statement.location
-                    << " {block="
-                    << (state_.next != nullptr ? std::to_string(state_.next->id) : "null")
-                    << ", statement_index=" << state_.current_statement_index << "}";
-
-            return message;
         }
 
         void abort()
@@ -635,12 +595,119 @@ struct ance::cet::Runner::Implementation
             return project_scope_;
         }
 
-        void visit(bbt::Flows const& flows) override
+        void declareCoreVariable(
+            core::Identifier const&           name,
+            utility::Shared<bbt::Value const> value
+        )
+        {
+            value = deReference(std::move(value));
+
+            FindResult const result = core_language_scope_->find(name);
+            if (result.status == FindResult::Status::FOUND && result.value.hasValue())
+            {
+                return; // todo: generally, we would want to throw in this case, but for now that is not possible
+            }
+
+            utility::Optional<utility::Shared<bbt::Value const>> declared =
+                core_language_scope_->declare(
+                    name,
+                    value->type(),
+                    false,
+                    core::Location::core(),
+                    reporter_
+                );
+
+            if (declared.hasValue())
+                (*declared)->as<VariableRef>().value().write(std::move(value));
+        }
+
+        utility::Shared<bbt::Value const> getCoreVariableValue(
+            core::Identifier const& name
+        )
+        {
+            FindResult result = core_language_scope_->find(name);
+
+            if (result.status != FindResult::Status::FOUND || !result.value.hasValue())
+            {
+                throw std::out_of_range(
+                    "Core variable not found: '" + std::string(name.text()) + "'"
+                );
+            }
+
+            return deReference(result.value.value()->as<VariableRef>().value().read());
+        }
+
+        [[nodiscard]] RunnerTraceContext traceContext()
+        {
+            return {.scope = scope()};
+        }
+
+        /// Describes the current execution position.
+        [[nodiscard]] std::string tracePosition(bool const include_statement_index) const
+        {
+            std::ostringstream position;
+
+            position << "{block="
+                     << (state_.next != nullptr ? std::to_string(state_.next->id)
+                                                : "null");
+
+            if (include_statement_index)
+                position << ", statement_index=" << state_.current_statement_index;
+
+            position << "}";
+
+            return position.str();
+        }
+
+      protected:
+        using Visitor::doVisit;
+
+        void preVisit(bbt::Statement const& statement) override
+        {
+            if (!reporter_.isTraceEnabled()) return;
+
+            reporter_.trace(diagnostics::RunStatement, statement.location)
+                << "pre-visit statement " << summarize(statement, traceContext()) << " "
+                << tracePosition(true);
+        }
+
+        void postVisit(bbt::Statement const& statement) override
+        {
+            if (!reporter_.isTraceEnabled()) return;
+
+            reporter_.trace(diagnostics::RunStatement, statement.location)
+                << "post-visit statement " << summarize(statement, traceContext()) << " "
+                << tracePosition(true);
+        }
+
+        void preVisit(bbt::Link const& link) override
+        {
+            if (!reporter_.isTraceEnabled()) return;
+
+            reporter_.trace(diagnostics::RunLink, link.location)
+                << "pre-visit link " << summarize(link, traceContext()) << " "
+                << tracePosition(false);
+        }
+
+        void postVisit(bbt::Link const& link) override
+        {
+            if (!reporter_.isTraceEnabled()) return;
+
+            core::TraceSummary summary = summarize(link, traceContext());
+
+            if (link.kind() == bbt::Link::Kind::RETURN && state_.return_value.hasValue())
+                summary.add("return_value", state_.return_value.value()->toString());
+
+            reporter_.trace(diagnostics::RunLink, link.location)
+                << "post-visit link " << summary << " " << tracePosition(false);
+        }
+
+        void doVisit(bbt::Flows const& flows) override
         {
             scheduleFlows(flows);
         }
 
-        void visit(bbt::UnorderedScope const& scope) override
+        void doVisit(bbt::UnorderedScope const& scope) override
         {
             // todo: this is kinda wrong because it does not know in which flow to place the unordered flow
             assert(false); // todo: that is why we need to change this before we use it
@@ -648,12 +715,12 @@ struct ance::cet::Runner::Implementation
             scheduleUnorderedScope(scope, project_scope_);
         }
 
-        void visit(bbt::Flow const&) override
+        void doVisit(bbt::Flow const&) override
         {
             assert(false);
         }
 
-        void visit(bbt::BasicBlock const& basic_block) override
+        void doVisit(bbt::BasicBlock const& basic_block) override
         {
             assert(state_.current_run_point != nullptr);
 
@@ -672,23 +739,16 @@ struct ance::cet::Runner::Implementation
             visit(*basic_block.link);
         }
 
-        void visit(bbt::ErrorLink const& error_link) override
+        void doVisit(bbt::ErrorLink const& error_link) override
         {
-            trace("ErrorLink", error_link);
-
             reporter_.error(diagnostics::CannotRunLink, error_link.location)
                 << "Cannot execute this link";
 
             abort();
         }
 
-        void visit(bbt::Return const& return_link) override
+        void doVisit([[maybe_unused]] bbt::Return const& return_link) override
         {
-            trace("Return", return_link) << ", return_value="
-                                         << (state_.return_value.hasValue()
-                                                 ? state_.return_value.value()->toString()
-                                                 : "()");
-
             // todo: as soon as there is type inference, it would be nice if we get an error for wrong return types
             // todo: especially in obvious cases such as unit function but return 12;
 
@@ -700,13 +760,8 @@ struct ance::cet::Runner::Implementation
             state_.next = nullptr;
         }
 
-        void visit(bbt::Branch const& branch_link) override
+        void doVisit(bbt::Branch const& branch_link) override
         {
-            trace("Branch", branch_link)
-                << ", true_branch=" << branch_link.true_branch.id
-                << ", false_branch=" << branch_link.false_branch.id
-                << ", condition=" << temp(branch_link.condition);
-
             utility::Shared<bbt::Value const> condition =
                 deReference(scope().getTemporary(branch_link.condition).read());
             if (!expectType(
@@ -729,18 +784,13 @@ struct ance::cet::Runner::Implementation
             }
         }
 
-        void visit(bbt::Jump const& jump_link) override
+        void doVisit(bbt::Jump const& jump_link) override
         {
-            trace("Jump", jump_link) << ", target=" << jump_link.target.id;
-
             state_.next = &jump_link.target;
         }
 
-        void visit(bbt::Switch const& switch_link) override
+        void doVisit(bbt::Switch const& switch_link) override
         {
-            trace("Switch", switch_link) << ", condition=" << temp(switch_link.condition)
-                                         << ", #cases=" << switch_link.cases.size();
-
             utility::Shared<bbt::Value const> condition =
                 scope().getTemporary(switch_link.condition).read();
             utility::Shared<bbt::Type const> condition_type = condition->type();
@@ -854,37 +904,31 @@ struct ance::cet::Runner::Implementation
             state_.next = next;
         }
 
-        void visit(bbt::SwitchCase const&) override
+        void doVisit(bbt::SwitchCase const&) override
         {
             // Completely handled in visit(bbt::Switch const&) and therefore empty here.
         }
 
-        void visit(bbt::Parameter const&) override
+        void doVisit(bbt::Parameter const&) override
         {
             std::unreachable();
         }
 
-        void visit(bbt::ErrorStatement const& error_statement) override
+        void doVisit(bbt::ErrorStatement const& error_statement) override
         {
-            trace("ErrorStatement", error_statement);
-
             reporter_.error(diagnostics::CannotRunStatement, error_statement.location)
                 << "Cannot execute this statement";
 
             abort();
         }
 
-        void visit(bbt::Pass const& pass_statement) override
+        void doVisit([[maybe_unused]] bbt::Pass const& pass_statement) override
         {
-            trace("Pass", pass_statement);
-
             // Intentionally left empty.
         }
 
-        void visit(bbt::Assert const& assert_statement) override
+        void doVisit(bbt::Assert const& assert_statement) override
         {
-            trace("Assert", assert_statement);
-
             // todo: assert can be replaced with a function when compiletime exec is good enough
             // todo: in compiletime, it would use an advanced version of the log intrinsic, maybe in combination with a fail intrinsic
             // todo: in runtime, it would call the corresponding function of the language runtime, using a runtime_library_call intrinsic
@@ -910,11 +954,8 @@ struct ance::cet::Runner::Implementation
             }
         }
 
-        void visit(bbt::Store const& store) override
+        void doVisit(bbt::Store const& store) override
         {
-            trace("Store", store)
-                << ", target=" << temp(store.target) << ", value=" << temp(store.value);
-
             utility::Shared<bbt::Value const> target =
                 scope().getTemporary(store.target).read();
             utility::Shared<bbt::Value const> value =
@@ -946,11 +987,8 @@ struct ance::cet::Runner::Implementation
             reference->address().write(deReference(value));
         }
 
-        void visit(bbt::Access const& access) override
+        void doVisit(bbt::Access const& access) override
         {
-            trace("Access", access) << ", variable=" << access.variable.id()
-                                    << ", destination=" << access.destination.id();
-
             utility::Shared<bbt::Value const> target =
                 deReference(scope().getTemporary(access.variable).read());
 
@@ -974,43 +1012,20 @@ struct ance::cet::Runner::Implementation
             scope().getTemporary(access.destination).write(variable.access());
         }
 
-        void visit(bbt::Temporary const& temporary) override
+        void doVisit(bbt::Temporary const& temporary) override
         {
-            trace("Temporary", temporary) << ", id=" << temporary.id();
-
             scope().createTemporary(temporary);
         }
 
-        void visit(bbt::Dereference const& dereference) override
+        void doVisit(bbt::Dereference const& dereference) override
         {
-            trace("Dereference", dereference)
-                << ", target=" << temp(dereference.target)
-                << ", destination=" << dereference.destination.id();
-
-            utility::Shared<bbt::Value const> value =
+            utility::Shared<bbt::Value const> const value =
                 scope().getTemporary(dereference.target).read();
             scope().getTemporary(dereference.destination).write(deReference(value));
         }
 
-        void visit(bbt::Intrinsic const& intrinsic) override
+        void doVisit(bbt::Intrinsic const& intrinsic) override
         {
-            if (reporter_.isTraceEnabled())
-            {
-                auto msg = trace("Intrinsic", intrinsic);
-                msg << ", intrinsic=" << intrinsic.intrinsic.toString() << ", args={";
-
-                bool first = true;
-                for (auto argument : intrinsic.arguments)
-                {
-                    if (!first) msg << ", ";
-                    else first = false;
-
-                    msg << temp(argument);
-                }
-
-                msg << "}, destination=" << intrinsic.destination.id();
-            }
-
             auto [signature, _] =
                 bbt::getIntrinsicSignature(intrinsic.intrinsic, type_context_);
 
@@ -1064,25 +1079,8 @@ struct ance::cet::Runner::Implementation
             }
         }
 
-        void visit(bbt::Call const& call) override
+        void doVisit(bbt::Call const& call) override
         {
-            if (reporter_.isTraceEnabled())
-            {
-                auto msg = trace("Call", call);
-                msg << ", called=" << temp(call.called) << ", args={";
-
-                bool first = true;
-                for (auto argument : call.arguments)
-                {
-                    if (!first) msg << ", ";
-                    else first = false;
-
-                    msg << temp(argument);
-                }
-
-                msg << "}, destination=" << call.destination.id();
-            }
-
             RunPoint& run_point = *state_.current_run_point;
 
             if (run_point.return_value.hasValue())
@@ -1176,13 +1174,8 @@ struct ance::cet::Runner::Implementation
             yield();
         }
 
-        void visit(bbt::Subscript const& subscript) override
+        void doVisit(bbt::Subscript const& subscript) override
         {
-            trace("Subscript", subscript)
-                << ", indexed=" << temp(subscript.indexed)
-                << ", index=" << temp(subscript.index)
-                << ", destination=" << subscript.destination.id();
-
             utility::Shared<Reference const> indexed_reference =
                 asReference(scope().getTemporary(subscript.indexed));
 
@@ -1236,26 +1229,8 @@ struct ance::cet::Runner::Implementation
                 );
         }
 
-        void visit(bbt::FunctionConstructor const& function_constructor) override
+        void doVisit(bbt::FunctionConstructor const& function_constructor) override
         {
-            if (reporter_.isTraceEnabled())
-            {
-                auto msg = trace("FunctionConstructor", function_constructor);
-                msg << ", name=" << function_constructor.name << ", parameters={";
-
-                bool first = true;
-                for (auto const& parameter : function_constructor.parameters)
-                {
-                    if (!first) msg << ", ";
-                    else first = false;
-
-                    msg << parameter->identifier << ": " << temp(parameter->type);
-                }
-
-                msg << "}" << ", return_type=" << temp(function_constructor.return_type)
-                    << ", destination=" << function_constructor.destination.id();
-            }
-
             utility::List<bbt::Signature::Parameter>   parameters      = {};
             std::map<core::Identifier, core::Location> seen_parameters = {};
             for (auto const& parameter : function_constructor.parameters)
@@ -1336,21 +1311,13 @@ struct ance::cet::Runner::Implementation
             scope().getTemporary(function_constructor.destination).write(function);
         }
 
-        void visit(bbt::Constant const& constant) override
+        void doVisit(bbt::Constant const& constant) override
         {
-            trace("Constant", constant) << ", value=" << constant.value->toString()
-                                        << ", type=" << constant.value->type()->name()
-                                        << ", destination=" << constant.destination.id();
-
             scope().getTemporary(constant.destination).write(constant.value);
         }
 
-        void visit(bbt::Default const& default_value) override
+        void doVisit(bbt::Default const& default_value) override
         {
-            trace("Default", default_value)
-                << ", type=" << temp(default_value.type)
-                << ", destination=" << default_value.destination.id();
-
             utility::Shared<bbt::Value const> type_value =
                 deReference(scope().getTemporary(default_value.type).read());
             if (!expectType(
@@ -1420,30 +1387,18 @@ struct ance::cet::Runner::Implementation
             else scope().getTemporary(default_value.destination).write(value.value());
         }
 
-        void visit(bbt::CurrentScope const& current_scope) override
+        void doVisit(bbt::CurrentScope const& current_scope) override
         {
-            trace("CurrentScope", current_scope)
-                << ", destination=" << current_scope.destination.id();
-
             scope()
                 .getTemporary(current_scope.destination)
                 .write(ScopeRef::make(scope(), type_context_));
         }
 
-        void visit(
+        void doVisit(
             bbt::GetUnaryOperatorFunctionIdentifier const&
                 get_unary_operator_function_identifier
         ) override
         {
-            trace(
-                "GetUnaryOperatorFunctionIdentifier",
-                get_unary_operator_function_identifier
-            ) << ", op="
-              << get_unary_operator_function_identifier.op.toString()
-              << ", type=" << get_unary_operator_function_identifier.type.id()
-              << ", destination="
-              << get_unary_operator_function_identifier.destination.id();
-
             utility::Shared<bbt::Type const> type =
                 scope()
                     .getTemporary(get_unary_operator_function_identifier.type)
@@ -1477,22 +1432,11 @@ struct ance::cet::Runner::Implementation
                 );
         }
 
-        void visit(
+        void doVisit(
             bbt::GetBinaryOperatorFunctionIdentifier const&
                 get_binary_operator_function_identifier
         ) override
         {
-            trace(
-                "GetBinaryOperatorFunctionIdentifier",
-                get_binary_operator_function_identifier
-            ) << ", op="
-              << get_binary_operator_function_identifier.op.toString()
-              << ", left_type=" << get_binary_operator_function_identifier.left_type.id()
-              << ", right_type="
-              << get_binary_operator_function_identifier.right_type.id()
-              << ", destination="
-              << get_binary_operator_function_identifier.destination.id();
-
             utility::Shared<bbt::Type const> left_type =
                 scope()
                     .getTemporary(get_binary_operator_function_identifier.left_type)
@@ -1533,25 +1477,8 @@ struct ance::cet::Runner::Implementation
                 );
         }
 
-        void visit(bbt::TypeOf const& type_of) override
+        void doVisit(bbt::TypeOf const& type_of) override
         {
-            if (reporter_.isTraceEnabled())
-            {
-                auto msg = trace("TypeOf", type_of);
-                msg << "values={";
-
-                bool first = true;
-                for (auto& value : type_of.values)
-                {
-                    if (!first) msg << ", ";
-                    else first = false;
-
-                    msg << temp(value);
-                }
-
-                msg << ", destination=" << type_of.destination.id();
-            }
-
             utility::List<utility::Shared<bbt::Type const>> types;
             for (auto const& expression : type_of.values)
             {
@@ -1569,13 +1496,8 @@ struct ance::cet::Runner::Implementation
             }
         }
 
-        void visit(bbt::ArrayTypeConstructor const& array_type) override
+        void doVisit(bbt::ArrayTypeConstructor const& array_type) override
         {
-            trace("ArrayType", array_type)
-                << ", element_type=" << temp(array_type.element_type)
-                << ", length=" << temp(array_type.length)
-                << ", destination=" << array_type.destination.id();
-
             utility::Shared<bbt::Value const> element_type_value =
                 deReference(scope().getTemporary(array_type.element_type).read());
             if (!expectType(
@@ -1609,31 +1531,8 @@ struct ance::cet::Runner::Implementation
                 .write(type_context_.Array(std::move(element_type), length));
         }
 
-        void visit(bbt::ArrayConstructor const& array_constructor) override
+        void doVisit(bbt::ArrayConstructor const& array_constructor) override
         {
-            if (reporter_.isTraceEnabled())
-            {
-                auto msg = trace("ArrayConstructor", array_constructor);
-                msg << ", element_type=";
-
-                if (array_constructor.element_type != nullptr)
-                    msg << temp(*array_constructor.element_type);
-                else msg << "inferred";
-
-                msg << ", elements={";
-
-                bool first = true;
-                for (auto element : array_constructor.elements)
-                {
-                    if (!first) msg << ", ";
-                    else first = false;
-
-                    msg << temp(element);
-                }
-
-                msg << "}, destination=" << array_constructor.destination.id();
-            }
-
             if (array_constructor.elements.empty()
                 && array_constructor.element_type == nullptr)
             {
@@ -1717,19 +1616,15 @@ struct ance::cet::Runner::Implementation
                 );
         }
 
-        void visit(bbt::OrderedScopeEnter const& scope_enter) override
+        void doVisit([[maybe_unused]] bbt::OrderedScopeEnter const& scope_enter) override
         {
-            trace("OrderedScopeEnter", scope_enter);
-
             state_.current_scope = &scope().addChildScope(
                 utility::makeOwned<OrderedScope>(scope(), type_context_)
             );
         }
 
-        void visit(bbt::OrderedScopeExit const& scope_exit) override
+        void doVisit([[maybe_unused]] bbt::OrderedScopeExit const& scope_exit) override
         {
-            trace("OrderedScopeExit", scope_exit);
-
             Scope& child_scope = scope();
 
             state_.current_scope = child_scope.parent();
@@ -1738,11 +1633,8 @@ struct ance::cet::Runner::Implementation
             // todo: destructors and stuff, clean up value storage
         }
 
-        void visit(bbt::SetReturnValue const& set_return_value) override
+        void doVisit(bbt::SetReturnValue const& set_return_value) override
         {
-            trace("SetReturnValue", set_return_value)
-                << ", value=" << temp(set_return_value.value);
-
             assert(!state_.return_value.hasValue());
 
             utility::Shared<bbt::Value const> value =
@@ -1757,48 +1649,6 @@ struct ance::cet::Runner::Implementation
                 (void) ok; // We assign anyway so that later checks are not confused.
             }
             state_.return_value = value;
-        }
-
-        void declareCoreVariable(
-            core::Identifier const&           name,
-            utility::Shared<bbt::Value const> value
-        )
-        {
-            value = deReference(std::move(value));
-
-            FindResult const result = core_language_scope_->find(name);
-            if (result.status == FindResult::Status::FOUND && result.value.hasValue())
-            {
-                return; // todo: generally, we would want to throw in this case, but for now that is not possible
-            }
-
-            utility::Optional<utility::Shared<bbt::Value const>> declared =
-                core_language_scope_->declare(
-                    name,
-                    value->type(),
-                    false,
-                    core::Location::core(),
-                    reporter_
-                );
-
-            if (declared.hasValue())
-                (*declared)->as<VariableRef>().value().write(std::move(value));
-        }
-
-        utility::Shared<bbt::Value const> getCoreVariableValue(
-            core::Identifier const& name
-        )
-        {
-            FindResult result = core_language_scope_->find(name);
-
-            if (result.status != FindResult::Status::FOUND || !result.value.hasValue())
-            {
-                throw std::out_of_range(
-                    "Core variable not found: '" + std::string(name.text()) + "'"
-                );
-            }
-
-            return deReference(result.value.value()->as<VariableRef>().value().read());
         }
 
       private:

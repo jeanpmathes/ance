@@ -9,6 +9,17 @@
 
 #include "Location.h"
 
+/// Opts a copyable type into being retained as a typed diagnostic parameter in compiler diagnostics.
+///
+/// Types using this macro must satisfy the following constraints:
+/// 1. Copy Constructible: `std::copy_constructible<T>` must be true, as parameter values are stored
+///    by value inside `std::any` within `DiagnosticAnnotation::parameters`.
+/// 2. Stream Insertion: Must implement `operator<<(std::ostream&, T const&)` to format the value when
+///    emitting the diagnostic text. The formatting must not leave persistent stream manipulators set.
+/// 3. Value Semantics: The type must retain its own semantic state rather than referencing transient
+///    external state.
+#define ENABLE_AS_DIAGNOSTIC_PARAMETER static constexpr bool diagnostic_parameter = true
+
 namespace ance::core
 {
     /// Defines a diagnostic type with a unique identifier.

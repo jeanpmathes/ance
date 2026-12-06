@@ -14,7 +14,10 @@ struct ance::build::Compiler::Implementation
         explicit CET(core::Reporter& reporter) : reporter_(reporter) {}
         ~CET() override = default;
 
-        void visit(cet::Unit const& unit) override
+      protected:
+        using Visitor::doVisit;
+
+        void doVisit(cet::Unit const& unit) override
         {
             (void) unit;      // todo: implement
             (void) reporter_; // todo: use or remove

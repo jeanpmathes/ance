@@ -94,3 +94,11 @@ std::string ance::core::BinaryOperator::toShortName() const
 
     throw std::invalid_argument("Invalid binary operator");
 }
+
+std::ostream& ance::core::operator<<(
+    std::ostream&         out,
+    BinaryOperator const& binary_operator
+)
+{
+    return out << binary_operator.toString();
+}

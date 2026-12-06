@@ -56,7 +56,7 @@ namespace ance::core
 
         struct Snapshot
         {
-            static constexpr bool diagnostic_parameter = true;
+            ENABLE_AS_DIAGNOSTIC_PARAMETER;
 
             int value;
 

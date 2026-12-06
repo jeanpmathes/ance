@@ -164,6 +164,20 @@ ance::cet::Temporary& ance::cet::Scope::getTemporary(bbt::Temporary const& bbt_t
     return *current_scope->temporaries_.at(&bbt_temporary);
 }
 
+bool ance::cet::Scope::containsTemporary(bbt::Temporary const& bbt_temporary) const
+{
+    Scope const* current_scope = this;
+
+    while (current_scope != nullptr)
+    {
+        if (current_scope->temporaries_.contains(&bbt_temporary)) return true;
+
+        current_scope = current_scope->parent();
+    }
+
+    return false;
+}
+
 ance::cet::Scope& ance::cet::Scope::addChildScope(utility::Owned<Scope> child_scope)
 {
     assert(child_scope->parent() == this);

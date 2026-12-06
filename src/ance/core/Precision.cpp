@@ -67,3 +67,8 @@ std::string ance::core::Precision::getSuffix() const
 
     throw std::invalid_argument("Invalid precision");
 }
+
+std::ostream& ance::core::operator<<(std::ostream& out, Precision const& precision)
+{
+    return out << precision.getSuffix();
+}

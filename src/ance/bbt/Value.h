@@ -265,8 +265,8 @@ namespace ance::bbt
       private:
         utility::List<utility::Shared<Value const>> elements_;
     };
-}
 
-std::ostream& operator<<(std::ostream& out, ance::bbt::Value const& value);
+    std::ostream& operator<<(std::ostream& out, Value const& value);
+}
 
 #endif

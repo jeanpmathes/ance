@@ -2,7 +2,10 @@
 #define ANCE_CORE_PRECISION_H
 
 #include <cstdint>
+#include <ostream>
 #include <string>
+
+#include "Diagnostic.h"
 
 namespace llvm
 {
@@ -15,6 +18,8 @@ namespace ance::core
     class Precision
     {
       public:
+        ENABLE_AS_DIAGNOSTIC_PARAMETER;
+
         enum Value : uint8_t
         {
             /// Half-precision, meaning 16 bit.
@@ -37,12 +42,14 @@ namespace ance::core
                  operator Value() const; // NOLINT(google-explicit-constructor)
         explicit operator bool() = delete;
 
-                 static Precision get(llvm::fltSemantics const& semantics);
-                 [[nodiscard]] llvm::fltSemantics const& getLlvmSemantics() const;
+        static Precision                        get(llvm::fltSemantics const& semantics);
+        [[nodiscard]] llvm::fltSemantics const& getLlvmSemantics() const;
 
         /// Get the suffix for this precision.
         /// @return The suffix for this precision.
         [[nodiscard]] std::string getSuffix() const;
+
+        friend std::ostream& operator<<(std::ostream& out, Precision const& precision);
 
       private:
         Value value_;

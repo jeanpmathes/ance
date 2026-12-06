@@ -1,0 +1,124 @@
+    {% for category in categories %}
+    template<typename NodeType, typename Context = utility::Empty>
+        requires std::same_as<NodeType, {{ category.name }}>
+    [[nodiscard]] core::TraceSummary summarize(
+        NodeType const& node_{{ snake(category.name) }},
+        Context&&       context = Context {}
+    );
+    {% endfor %}
+
+    {% for node in nodes %}
+        {% if not node.is_abstract %}
+    template<typename Context = utility::Empty>
+    [[nodiscard]] core::TraceSummary summarize(
+        {{ node.name }} const& node_{{ snake(node.name) }},
+        Context&&              context = Context {}
+    );
+        {% endif %}
+    {% endfor %}
+
+    {% for node in nodes %}
+        {% if not node.is_abstract %}
+    template<typename Context>
+    [[nodiscard]] auto summarizeBriefly(
+        [[maybe_unused]] {{ node.name }} const& node_{{ snake(node.name) }},
+        [[maybe_unused]] Context&&              context
+    )
+    {
+            {% if not node.brief_summary %}
+        return core::TraceSummary("{{ node.name }}");
+            {% else if node.brief_summary.source == "EXPRESSION" %}
+        return node_{{ snake(node.name) }}.{{ node.brief_summary.expression }};
+            {% else if node.brief_summary.source == "CONTEXT" %}
+        return context.summarizeBriefly(node_{{ snake(node.name) }});
+            {% else if node.brief_summary.source == "FULL_SUMMARY" %}
+        return summarize(node_{{ snake(node.name) }}, context);
+            {% else %}
+        {{ fail("Unknown brief summary source: " + node.brief_summary.source) }}
+            {% endif %}
+    }
+
+        {% endif %}
+    {% endfor %}
+    {% for category in categories %}
+    // ReSharper disable once CppNotAllPathsReturnValue
+    template<typename NodeType, typename Context>
+        requires std::same_as<NodeType, {{ category.name }}>
+    core::TraceSummary summarize(
+        NodeType const& node_{{ snake(category.name) }},
+        Context&&       context
+    )
+    {
+        switch (node_{{ snake(category.name) }}.kind())
+        {
+            {% for node_index in category.node_indices %}
+                {% set node = at(nodes, node_index) %}
+            case {{ category.name }}::Kind::{{ upper(snake(node.name)) }}:
+                // NOLINTNEXTLINE(cppcoreguidelines-pro-type-static-cast-downcast)
+                return summarize(static_cast<{{ node.name }} const&>(node_{{ snake(category.name) }}), context);
+            {% endfor %}
+        }
+
+        std::unreachable();
+    }
+
+    {% endfor %}
+    {% for node in nodes %}
+        {% if not node.is_abstract %}
+    template<typename Context>
+    core::TraceSummary summarize(
+        [[maybe_unused]] {{ node.name }} const& node_{{ snake(node.name) }},
+        [[maybe_unused]] Context&&              context
+    )
+    {
+        core::TraceSummary summary("{{ node.name }}");
+
+                {% for member in node.members %}
+                    {% if member.summary_mode == "VALUE" %}
+                        {% if member.multiplicity == "ONE" %}
+        summary.add("{{ member.name }}", {% if member.kind == "OWNED" %}*{% endif %}node_{{ snake(node.name) }}.{{ member.name }});
+                        {% else if member.multiplicity == "ZERO_OR_ONE" %}
+        if (node_{{ snake(node.name) }}.{{ member.name }}{% if member.kind == "REFERENCE" %} != nullptr{% else %}.hasValue(){% endif %})
+        {
+            summary.add("{{ member.name }}", *{% if member.kind == "OWNED" %}*{% endif %}node_{{ snake(node.name) }}.{{ member.name }});
+        }
+        else
+        {
+            summary.add("{{ member.name }}", nullptr);
+        }
+                        {% else %}
+        {{ fail("Unsupported multiplicity for a value in a summary: " + member.multiplicity) }}
+                        {% endif %}
+                    {% else if member.summary_mode == "BRIEF_SUMMARY" %}
+                        {% if member.multiplicity == "ONE" %}
+        summary.add("{{ member.name }}", summarizeBriefly({% if member.kind == "OWNED" %}*{% endif %}node_{{ snake(node.name) }}.{{ member.name }}, context));
+                        {% else if member.multiplicity == "ZERO_OR_ONE" %}
+        if (node_{{ snake(node.name) }}.{{ member.name }}{% if member.kind == "REFERENCE" %} != nullptr{% else %}.hasValue(){% endif %})
+        {
+            summary.add("{{ member.name }}", summarizeBriefly(*{% if member.kind == "OWNED" %}*{% endif %}node_{{ snake(node.name) }}.{{ member.name }}, context));
+        }
+        else
+        {
+            summary.add("{{ member.name }}", nullptr);
+        }
+                        {% else if member.multiplicity == "ZERO_OR_MORE" %}
+        summary.addList("{{ member.name }}", node_{{ snake(node.name) }}.{{ member.name }}, [&context](auto const& element) {
+            return summarizeBriefly({% if member.kind == "OWNED" %}*element{% else %}element.get(){% endif %}, context);
+        });
+                        {% else %}
+        {{ fail("Unknown multiplicity: " + member.multiplicity) }}
+                        {% endif %}
+                    {% else if member.summary_mode == "PRESENCE" %}
+        summary.add("has_{{ member.name }}", node_{{ snake(node.name) }}.{{ member.name }}.hasValue());
+                    {% else if member.summary_mode == "COUNT" %}
+        summary.add("count({{ member.name }})", node_{{ snake(node.name) }}.{{ member.name }}.size());
+                    {% else if member.summary_mode != "OMIT" %}
+        {{ fail("Unknown summary mode: " + member.summary_mode) }}
+                    {% endif %}
+                {% endfor %}
+
+        return summary;
+    }
+
+        {% endif %}
+    {% endfor %}

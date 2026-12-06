@@ -12,29 +12,15 @@
 
 namespace ance::core
 {
-    class AccessModifier;
-    class Assigner;
-    class BinaryOperator;
-    class ExecutionModifier;
-    class Identifier;
-    class Precision;
-    class UnaryOperator;
-    class VariabilityModifier;
-
     /// A value that can be retained as a typed diagnostic parameter.
-    /// Supports numbers, strings, identifiers, locations, compiler modifiers and
-    /// operators, and streamable enums. Characters supply wording instead.
-    /// Other copyable types opt in with `static constexpr bool diagnostic_parameter = true`.
+    /// Supports numbers, strings, locations, and streamable enums. Characters supply wording instead.
+    /// Other copyable types opt in with ENABLE_AS_DIAGNOSTIC_PARAMETER.
     /// Opted-in types must retain their own state and preserve the stream's formatting.
     template<typename T>
     concept DiagnosticParameter =
         std::copy_constructible<T> && !std::same_as<T, char>
         && (std::integral<T> || std::floating_point<T> || std::same_as<T, std::string>
-            || std::same_as<T, std::string_view> || std::same_as<T, Identifier>
-            || std::same_as<T, Location> || std::same_as<T, AccessModifier>
-            || std::same_as<T, Assigner> || std::same_as<T, BinaryOperator>
-            || std::same_as<T, ExecutionModifier> || std::same_as<T, Precision>
-            || std::same_as<T, UnaryOperator> || std::same_as<T, VariabilityModifier>
+            || std::same_as<T, std::string_view> || std::same_as<T, Location>
             || std::is_enum_v<T> || requires { requires T::diagnostic_parameter; })
         && requires(std::ostream& stream, T const& value) { stream << value; };
 

@@ -2,7 +2,10 @@
 #define ANCE_CORE_ASSIGNER_H
 
 #include <cstdint>
+#include <ostream>
 #include <string>
+
+#include "Diagnostic.h"
 
 namespace ance::core
 {
@@ -10,6 +13,8 @@ namespace ance::core
     class Assigner
     {
       public:
+        ENABLE_AS_DIAGNOSTIC_PARAMETER;
+
         enum Value : uint8_t
         {
             /// A simple copy assignment.
@@ -37,6 +42,9 @@ namespace ance::core
         /// Get the symbol for this assignment.
         /// @return The symbol for this assignment.
         [[nodiscard]] std::string getSymbol() const;
+
+        /// Writes the symbol, or "unspecified" for an assignment without a symbol.
+        friend std::ostream& operator<<(std::ostream& out, Assigner const& assigner);
 
       private:
         Value value_;

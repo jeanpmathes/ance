@@ -2,7 +2,10 @@
 #define ANCE_CORE_OCCURRENCE_H
 
 #include <cstdint>
+#include <ostream>
 #include <string>
+
+#include "Diagnostic.h"
 
 namespace ance::core
 {
@@ -13,6 +16,8 @@ namespace ance::core
     class Occurrence
     {
       public:
+        ENABLE_AS_DIAGNOSTIC_PARAMETER;
+
         enum Value : uint8_t
         {
             /// There are no terminating paths to which an occurrence constraint applies.
@@ -59,6 +64,8 @@ namespace ance::core
         /// Get this occurrence as a string.
         /// @return The string.
         [[nodiscard]] std::string toString() const;
+
+        friend std::ostream& operator<<(std::ostream& out, Occurrence const& occurrence);
 
       private:
         Value value_ = NOT_APPLICABLE;
