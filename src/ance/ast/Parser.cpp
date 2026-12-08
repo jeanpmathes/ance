@@ -30,267 +30,331 @@ namespace ance::ast
         return boost::locale::conv::utf_to_utf<char32_t>(utf8).size();
     }
 
-    class ErrorHandler
+    namespace
     {
-      public:
-        explicit ErrorHandler(
-            core::Reporter&            reporter,
-            sources::SourceFile const* source_file
-        )
-            : reporter_(reporter),
-              source_file_(source_file)
-        {}
-
-      private:
-        class LexerErrorListener final : public antlr4::BaseErrorListener
+        class ErrorHandler
         {
           public:
-            explicit LexerErrorListener(ErrorHandler& parent) : parent_(parent) {}
+            explicit ErrorHandler(
+                core::Reporter&            reporter,
+                sources::SourceFile const* source_file,
+                grammar::anceParser&       parser
+            )
+                : reporter_(reporter),
+                  source_file_(source_file),
+                  parser_(parser)
+            {}
 
-            [[noreturn]] void syntaxError(
-                antlr4::Recognizer*,
-                antlr4::Token*,
-                size_t const,
-                size_t const,
-                std::string const& msg,
-                std::exception_ptr const
-            ) override
+          private:
+            class LexerErrorListener final : public antlr4::BaseErrorListener
             {
-                throw std::logic_error("Unhandled lexer error: " + msg);
-            }
-
-            ErrorHandler& parent_;
-        };
-
-        class ParserErrorListener final : public antlr4::BaseErrorListener
-        {
-          public:
-            explicit ParserErrorListener(ErrorHandler& parent) : parent_(parent) {}
-
-            core::Location location(size_t const line, size_t const char_position) const
-            {
-                if (parent_.source_file_ == nullptr) return core::Location::core();
-
-                return core::Location::simple(
-                    line,
-                    char_position,
-                    parent_.source_file_->index()
-                );
-            }
-
-            void syntaxError(
-                antlr4::Recognizer* recognizer,
-                antlr4::Token*      offending_symbol,
-                size_t              line,
-                size_t              char_position,
-                std::string const&  msg,
-                std::exception_ptr const
-            ) override
-            {
-                auto* parser = dynamic_cast<grammar::anceParser*>(recognizer);
-                if (!parser) return;
-
-                char_position += 1;
-
-                antlr4::Token* previous_symbol = parser->getTokenStream()->LT(-1);
-
-                size_t previous_line          = line;
-                size_t previous_char_position = char_position;
-
-                if (previous_symbol)
+                [[noreturn]] void syntaxError(
+                    antlr4::Recognizer*,
+                    antlr4::Token*,
+                    size_t const,
+                    size_t const,
+                    std::string const& msg,
+                    std::exception_ptr const
+                ) override
                 {
-                    previous_line          = previous_symbol->getLine();
-                    previous_char_position = previous_symbol->getCharPositionInLine()
-                                           + getUtf32Length(previous_symbol->getText());
+                    throw std::logic_error("Unhandled lexer error: " + msg);
+                }
+            };
 
-                    if (offending_symbol->getType() == antlr4::Token::EOF)
-                    {
-                        offending_symbol = previous_symbol;
+            class ParserErrorListener final : public antlr4::BaseErrorListener
+            {
+              public:
+                explicit ParserErrorListener(ErrorHandler& parent) : parent_(parent) {}
 
-                        line          = previous_line;
-                        char_position = previous_char_position;
-                    }
+              private:
+                [[nodiscard]] core::Location location(
+                    size_t const line,
+                    size_t const char_position
+                ) const
+                {
+                    if (parent_.source_file_ == nullptr) return core::Location::core();
+
+                    return core::Location::simple(
+                        line,
+                        char_position,
+                        parent_.source_file_->index()
+                    );
                 }
 
-                if (offending_symbol->getType() == grammar::anceLexer::ERROR_CHAR)
+                struct ErrorSite
                 {
+                    antlr4::Token*            offending_symbol;
+                    core::Location            at_offending_symbol;
+                    core::Location            after_previous_symbol;
+                    antlr4::misc::IntervalSet expected_tokens;
+                };
+
+                void syntaxError(
+                    antlr4::Recognizer*,
+                    antlr4::Token*     offending_symbol,
+                    size_t const       line,
+                    size_t const       char_position,
+                    std::string const& msg,
+                    std::exception_ptr const
+                ) override
+                {
+                    ErrorSite const site =
+                        locateErrorSite(offending_symbol, line, char_position + 1);
+
+                    if (reportIfUnexpectedCharacter(site)) return;
+                    if (reportIfUnexpectedEndOfFile(site)) return;
+                    if (reportIfExtraTopLevelStatement(site)) return;
+                    if (reportIfMissingSemicolon(site)) return;
+                    if (reportIfClosingBracketMismatch(site)) return;
+                    if (reportIfExpectedToken(site)) return;
+                    if (reportIfUnexpectedToken(site)) return;
+
+                    throw std::logic_error("Unhandled parser error: " + msg);
+                }
+
+                [[nodiscard]] ErrorSite locateErrorSite(
+                    antlr4::Token* offending_symbol,
+                    size_t         line,
+                    size_t         char_position
+                ) const
+                {
+                    antlr4::Token* previous_symbol =
+                        parent_.parser_.getTokenStream()->LT(-1);
+
+                    size_t previous_line          = line;
+                    size_t previous_char_position = char_position;
+
+                    if (previous_symbol)
+                    {
+                        previous_line = previous_symbol->getLine();
+                        previous_char_position =
+                            previous_symbol->getCharPositionInLine()
+                            + getUtf32Length(previous_symbol->getText());
+
+                        if (offending_symbol->getType() == antlr4::Token::EOF)
+                        {
+                            offending_symbol = previous_symbol;
+
+                            line          = previous_line;
+                            char_position = previous_char_position;
+                        }
+                    }
+
+                    return {
+                        .offending_symbol    = offending_symbol,
+                        .at_offending_symbol = location(line, char_position),
+                        .after_previous_symbol =
+                            location(previous_line, previous_char_position + 1),
+                        .expected_tokens = parent_.parser_.getExpectedTokens()
+                    };
+                }
+
+                [[nodiscard]] bool reportIfUnexpectedCharacter(
+                    ErrorSite const& site
+                ) const
+                {
+                    if (site.offending_symbol->getType()
+                        != grammar::anceLexer::ERROR_CHAR)
+                        return false;
+
                     parent_.reporter_.error(
                         diagnostics::UnexpectedCharacter,
-                        location(line, char_position)
+                        site.at_offending_symbol
                     ) << "Unexpected character";
-                    return;
+                    return true;
                 }
 
-                if (offending_symbol->getType() == grammar::anceLexer::EOF)
+                [[nodiscard]] bool reportIfUnexpectedEndOfFile(
+                    ErrorSite const& site
+                ) const
                 {
+                    if (site.offending_symbol->getType() != grammar::anceLexer::EOF)
+                        return false;
+
                     parent_.reporter_.error(
                         diagnostics::UnexpectedEndOfFile,
-                        location(line, char_position)
+                        site.at_offending_symbol
                     ) << "Unexpected end of file";
-                    return;
+                    return true;
                 }
 
-                auto const expected_tokens = parser->getExpectedTokens();
-
-                if (static_cast<size_t>(expected_tokens.getSingleElement())
-                    == grammar::anceLexer::EOF)
+                [[nodiscard]] bool reportIfExtraTopLevelStatement(
+                    ErrorSite const& site
+                ) const
                 {
+                    if (static_cast<size_t>(site.expected_tokens.getSingleElement())
+                        != grammar::anceLexer::EOF)
+                        return false;
+
                     parent_.reporter_.error(
                         diagnostics::ExtraTopLevelStatement,
-                        location(line, char_position)
+                        site.at_offending_symbol
                     ) << "Multiple top-level statements in one file";
-                    return;
+                    return true;
                 }
 
-                if (static_cast<size_t>(expected_tokens.getSingleElement())
-                    == grammar::anceLexer::SEMICOLON)
+                [[nodiscard]] bool reportIfMissingSemicolon(ErrorSite const& site) const
                 {
+                    if (static_cast<size_t>(site.expected_tokens.getSingleElement())
+                        != grammar::anceLexer::SEMICOLON)
+                        return false;
+
                     parent_.reporter_.error(
                         diagnostics::MissingSemicolon,
-                        location(previous_line, previous_char_position + 1)
+                        site.after_previous_symbol
                     ) << "Missing semicolon";
-                    return;
+                    return true;
                 }
 
-                if (expected_tokens.contains(
-                        static_cast<size_t>(grammar::anceLexer::BRACKET_CLOSE)
-                    )
-                    || expected_tokens.contains(
-                        static_cast<size_t>(grammar::anceLexer::CURLY_BRACKET_CLOSE)
-                    )
-                    || expected_tokens.contains(
-                        static_cast<size_t>(grammar::anceLexer::SQUARE_BRACKET_CLOSE)
-                    )
-                    || expected_tokens.contains(
-                        static_cast<size_t>(grammar::anceLexer::POINTY_BRACKET_CLOSE)
-                    ))
+                [[nodiscard]] bool reportIfClosingBracketMismatch(
+                    ErrorSite const& site
+                ) const
                 {
+                    bool const expects_closing_bracket =
+                        site.expected_tokens.contains(
+                            static_cast<size_t>(grammar::anceLexer::BRACKET_CLOSE)
+                        )
+                        || site.expected_tokens.contains(
+                            static_cast<size_t>(grammar::anceLexer::CURLY_BRACKET_CLOSE)
+                        )
+                        || site.expected_tokens.contains(
+                            static_cast<size_t>(grammar::anceLexer::SQUARE_BRACKET_CLOSE)
+                        )
+                        || site.expected_tokens.contains(
+                            static_cast<size_t>(grammar::anceLexer::POINTY_BRACKET_CLOSE)
+                        );
+
+                    if (!expects_closing_bracket) return false;
+
                     parent_.reporter_.error(
                         diagnostics::ClosingBracketMismatch,
-                        location(line, char_position)
+                        site.at_offending_symbol
                     ) << "Possibly missing or mismatched closing bracket";
-                    return;
+                    return true;
                 }
 
-                if (expected_tokens.size() == 1)
+                [[nodiscard]] bool reportIfExpectedToken(ErrorSite const& site) const
                 {
-                    std::string expected_text(parser->getVocabulary().getLiteralName(
-                        static_cast<size_t>(expected_tokens.getSingleElement())
-                    ));
+                    if (site.expected_tokens.size() != 1) return false;
 
+                    antlr4::dfa::Vocabulary const& vocabulary =
+                        parent_.parser_.getVocabulary();
+                    auto const expected_token =
+                        static_cast<size_t>(site.expected_tokens.getSingleElement());
+
+                    std::string expected_text(vocabulary.getLiteralName(expected_token));
                     if (expected_text.empty())
-                    {
-                        expected_text = parser->getVocabulary().getSymbolicName(
-                            static_cast<size_t>(expected_tokens.getSingleElement())
-                        );
-                    }
+                        expected_text = vocabulary.getSymbolicName(expected_token);
 
                     parent_.reporter_.error(
                         diagnostics::ExpectedToken,
-                        location(line, char_position)
+                        site.at_offending_symbol
                     ) << "Unexpected input; expected "
                       << expected_text;
-                    return;
+                    return true;
                 }
 
-                if (!expected_tokens.isEmpty())
+                [[nodiscard]] bool reportIfUnexpectedToken(ErrorSite const& site) const
                 {
+                    if (site.expected_tokens.isEmpty()) return false;
+
                     parent_.reporter_.error(
                         diagnostics::UnexpectedToken,
-                        location(line, char_position)
+                        site.at_offending_symbol
                     ) << "Unexpected token '"
-                      << offending_symbol->getText() << "'";
-
-                    return;
+                      << site.offending_symbol->getText() << "'";
+                    return true;
                 }
 
-                throw std::logic_error("Unhandled parser error: " + msg);
-            }
+                ErrorHandler& parent_;
+            };
 
-            ErrorHandler& parent_;
-        };
-
-        class ParserErrorStrategy final : public antlr4::DefaultErrorStrategy
-        {
-          public:
-            void recover(antlr4::Parser* recognizer, std::exception_ptr const) override
+            class ParserErrorStrategy final : public antlr4::DefaultErrorStrategy
             {
-                beginErrorCondition(recognizer);
-
-                auto* token_stream = recognizer->getTokenStream();
-                int   depth        = 0;
-
-                while (true)
+              public:
+                void recover(
+                    antlr4::Parser* recognizer,
+                    std::exception_ptr const
+                ) override
                 {
-                    size_t const type = token_stream->LA(1);
+                    beginErrorCondition(recognizer);
 
-                    if (type == antlr4::Token::EOF) break;
+                    auto* token_stream = recognizer->getTokenStream();
+                    int   depth        = 0;
 
-                    if (depth == 0 && type == grammar::anceLexer::SEMICOLON) break;
-                    if (depth == 0 && type == grammar::anceLexer::CURLY_BRACKET_CLOSE)
-                        break;
+                    while (true)
+                    {
+                        size_t const type = token_stream->LA(1);
 
-                    if (isOpen(type)) depth += 1;
-                    else if (isClose(type) && depth > 0) depth -= 1;
+                        if (type == antlr4::Token::EOF) break;
 
-                    recognizer->consume();
+                        if (depth == 0 && type == grammar::anceLexer::SEMICOLON) break;
+                        if (depth == 0 && type == grammar::anceLexer::CURLY_BRACKET_CLOSE)
+                            break;
+
+                        if (isOpen(type)) depth += 1;
+                        else if (isClose(type) && depth > 0) depth -= 1;
+
+                        recognizer->consume();
+                    }
                 }
+
+                antlr4::Token* recoverInline(antlr4::Parser* recognizer) override
+                {
+                    antlr4::InputMismatchException const mismatch = {recognizer};
+
+                    reportInputMismatch(recognizer, mismatch);
+                    recover(recognizer, std::make_exception_ptr(mismatch));
+
+                    return recognizer->getTokenStream()->LT(1);
+                }
+
+              private:
+                static bool isOpen(size_t const type)
+                {
+                    return type == grammar::anceLexer::BRACKET_OPEN
+                        || type == grammar::anceLexer::SQUARE_BRACKET_OPEN
+                        || type == grammar::anceLexer::CURLY_BRACKET_OPEN
+                        || type == grammar::anceLexer::POINTY_BRACKET_OPEN;
+                }
+
+                static bool isClose(size_t const type)
+                {
+                    return type == grammar::anceLexer::BRACKET_CLOSE
+                        || type == grammar::anceLexer::SQUARE_BRACKET_CLOSE
+                        || type == grammar::anceLexer::CURLY_BRACKET_CLOSE
+                        || type == grammar::anceLexer::POINTY_BRACKET_CLOSE;
+                }
+            };
+
+          public:
+            antlr4::BaseErrorListener* lexerErrorListener()
+            {
+                return &lexer_error_listener_;
             }
 
-            antlr4::Token* recoverInline(antlr4::Parser* recognizer) override
+            antlr4::BaseErrorListener* parserErrorListener()
             {
-                antlr4::InputMismatchException const mismatch = {recognizer};
+                return &parser_error_listener_;
+            }
 
-                reportInputMismatch(recognizer, mismatch);
-                recover(recognizer, std::make_exception_ptr(mismatch));
-
-                return recognizer->getTokenStream()->LT(1);
+            std::shared_ptr<ParserErrorStrategy> parserErrorStrategy()
+            {
+                return parser_error_strategy_;
             }
 
           private:
-            static bool isOpen(size_t const type)
-            {
-                return type == grammar::anceLexer::BRACKET_OPEN
-                    || type == grammar::anceLexer::SQUARE_BRACKET_OPEN
-                    || type == grammar::anceLexer::CURLY_BRACKET_OPEN
-                    || type == grammar::anceLexer::POINTY_BRACKET_OPEN;
-            }
+            LexerErrorListener  lexer_error_listener_;
+            ParserErrorListener parser_error_listener_ {*this};
 
-            static bool isClose(size_t const type)
-            {
-                return type == grammar::anceLexer::BRACKET_CLOSE
-                    || type == grammar::anceLexer::SQUARE_BRACKET_CLOSE
-                    || type == grammar::anceLexer::CURLY_BRACKET_CLOSE
-                    || type == grammar::anceLexer::POINTY_BRACKET_CLOSE;
-            }
+            std::shared_ptr<ParserErrorStrategy> parser_error_strategy_ =
+                std::make_shared<ParserErrorStrategy>();
+
+            core::Reporter&            reporter_;
+            sources::SourceFile const* source_file_;
+            grammar::anceParser&       parser_;
         };
-
-      public:
-        antlr4::BaseErrorListener* lexerErrorListener()
-        {
-            return &lexer_error_listener_;
-        }
-
-        antlr4::BaseErrorListener* parserErrorListener()
-        {
-            return &parser_error_listener_;
-        }
-
-        std::shared_ptr<ParserErrorStrategy> parserErrorStrategy()
-        {
-            return parser_error_strategy_;
-        }
-
-      private:
-        LexerErrorListener  lexer_error_listener_ {*this};
-        ParserErrorListener parser_error_listener_ {*this};
-
-        std::shared_ptr<ParserErrorStrategy> parser_error_strategy_ =
-            std::make_shared<ParserErrorStrategy>();
-
-        core::Reporter&            reporter_;
-        sources::SourceFile const* source_file_;
-    };
+    }
 
     class SourceVisitor final : public grammar::anceBaseVisitor
     {
@@ -1789,22 +1853,23 @@ struct ance::ast::Parser::Implementation
 
         if (source_file == nullptr || source_file->isOk())
         {
-            utility::Owned<ErrorHandler> error_handler =
-                utility::makeOwned<ErrorHandler>(reporter_, source_file);
-
             auto i_stream = code();
 
             utility::Owned<antlr4::ANTLRInputStream> input =
                 utility::makeOwned<antlr4::ANTLRInputStream>(i_stream);
             utility::Owned<grammar::anceLexer> lexer =
                 utility::makeOwned<grammar::anceLexer>(input.get());
-            lexer->removeErrorListeners();
-            lexer->addErrorListener(error_handler->lexerErrorListener());
-
             utility::Owned<antlr4::CommonTokenStream> tokens =
                 utility::makeOwned<antlr4::CommonTokenStream>(lexer.get());
             utility::Owned<grammar::anceParser> parser =
                 utility::makeOwned<grammar::anceParser>(tokens.get());
+
+            utility::Owned<ErrorHandler> error_handler =
+                utility::makeOwned<ErrorHandler>(reporter_, source_file, *parser);
+
+            lexer->removeErrorListeners();
+            lexer->addErrorListener(error_handler->lexerErrorListener());
+
             parser->removeErrorListeners();
             parser->addErrorListener(error_handler->parserErrorListener());
             parser->setErrorHandler(error_handler->parserErrorStrategy());
