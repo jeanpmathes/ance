@@ -156,8 +156,6 @@ namespace ance
 
             return exit_code;
 
-            // todo: try to get rid of the dynamic cast in Segementer for the control flow analysis, e.g. using a standard pass-through visitor that has nice default implementations for all methods (calling children) - generate that one
-
             // todo: maybe instead of string references for references/ownership of nodes, move out node constructors into separate variables, and use those variables, same for categories
             // todo: and maybe allow tree inheritance, so basing AST on EST, maybe even make the generated code compatible
 
@@ -170,11 +168,9 @@ namespace ance
 
             // todo: write some related documentation for this, repeat this note for the next step
 
-            // todo: test if I can go back to a single expression rule in the grammar, instead of the current one
-            // todo: needs to pass all tests
-            // todo: needs to not introduce ambiguity
-            // todo: needs to have PEMDAS (needs tests for that anyways)
-            // todo: ordering: postfix > prefix > binary (mul > add) > () > literals > ifExpression > lambda (split lambda into ExpressionBodiedLambda and StatementBodiedLambda)
+            // todo: evaluate current grammar and all it does, check if there is ambiguity
+            // todo: also think about whether disallowing some expressions / allowing only some expressions as statements
+            // todo: for example, in c#: Only assignment, call, increment, decrement, await, and new object expressions can be used as a statement
 
             // todo: think about the following idea: (really think it through and design, is a bit more complicated)
             // todo: instead of dynamic, static and then runtime, we would have stages
@@ -216,7 +212,11 @@ namespace ance
             // todo: add coverage based tests for all current language functionality, should be specification-like, also use to enhance comments in code
             // todo: ideally, every compiler report error is caused at least once
 
+            // todo: AST fuzzing tests
+
             // todo: also more unit tests
+
+            // todo: do a pass through all code and add more documentation comments
 
             // todo: think about doing som of generics earlier, e.g. without using {}, instead something like foo(x: Type)(y: x) which could be done with syntactic sugar already
             // todo: write some related documentation for this, repeat this note for the next step

@@ -164,9 +164,9 @@ namespace ance
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
                     {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = ast::diagnostics::UnexpectedToken,
-                          .parameters = test::parameters(std::string {";"}),
-                          .location =
+                     .diagnostic = ast::diagnostics::ExpectedToken,
+                     .parameters = test::parameters(std::string {"'else'"}),
+                     .location =
                               test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 34)}
                 }
             }

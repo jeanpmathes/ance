@@ -8,6 +8,7 @@
 #include <ANTLRInputStream.h>
 #include <DefaultErrorStrategy.h>
 #include <boost/locale/encoding_utf.hpp>
+#include <utility>
 
 #include "Diagnostics.h"
 #include "Printer.h"
@@ -84,6 +85,7 @@ namespace ance::ast
                 struct ErrorSite
                 {
                     antlr4::Token*            offending_symbol;
+                    antlr4::Token*            next_symbol;
                     core::Location            at_offending_symbol;
                     core::Location            after_previous_symbol;
                     antlr4::misc::IntervalSet expected_tokens;
@@ -118,8 +120,12 @@ namespace ance::ast
                     size_t         char_position
                 ) const
                 {
-                    antlr4::Token* previous_symbol =
-                        parent_.parser_.getTokenStream()->LT(-1);
+                    antlr4::TokenStream* tokens = parent_.parser_.getTokenStream();
+                    antlr4::Token*       previous_symbol = tokens->LT(-1);
+                    antlr4::Token*       next_symbol     = tokens->LT(
+                        static_cast<ssize_t>(offending_symbol->getTokenIndex())
+                        - static_cast<ssize_t>(tokens->index()) + 2
+                    );
 
                     size_t previous_line          = line;
                     size_t previous_char_position = char_position;
@@ -133,8 +139,6 @@ namespace ance::ast
 
                         if (offending_symbol->getType() == antlr4::Token::EOF)
                         {
-                            offending_symbol = previous_symbol;
-
                             line          = previous_line;
                             char_position = previous_char_position;
                         }
@@ -142,6 +146,7 @@ namespace ance::ast
 
                     return {
                         .offending_symbol    = offending_symbol,
+                        .next_symbol         = next_symbol,
                         .at_offending_symbol = location(line, char_position),
                         .after_previous_symbol =
                             location(previous_line, previous_char_position + 1),
@@ -219,12 +224,30 @@ namespace ance::ast
                         )
                         || site.expected_tokens.contains(
                             static_cast<size_t>(grammar::anceLexer::SQUARE_BRACKET_CLOSE)
-                        )
-                        || site.expected_tokens.contains(
-                            static_cast<size_t>(grammar::anceLexer::POINTY_BRACKET_CLOSE)
                         );
 
+                    bool const expects_inner_closing_bracket =
+                        site.expected_tokens.contains(
+                            static_cast<size_t>(grammar::anceLexer::BRACKET_CLOSE)
+                        )
+                        || site.expected_tokens.contains(
+                            static_cast<size_t>(grammar::anceLexer::SQUARE_BRACKET_CLOSE)
+                        );
+
+                    size_t const offending_type = site.offending_symbol->getType();
+                    bool const   is_wrong_closing_bracket =
+                        (offending_type == grammar::anceLexer::BRACKET_CLOSE
+                         || offending_type == grammar::anceLexer::CURLY_BRACKET_CLOSE
+                         || offending_type == grammar::anceLexer::SQUARE_BRACKET_CLOSE)
+                        && !site.expected_tokens.contains(offending_type);
+                    bool const is_semicolon_before_closing_bracket =
+                        offending_type == grammar::anceLexer::SEMICOLON
+                        && expects_inner_closing_bracket && site.next_symbol != nullptr
+                        && !site.expected_tokens.contains(site.next_symbol->getType());
+
                     if (!expects_closing_bracket) return false;
+                    if (!is_wrong_closing_bracket && !is_semicolon_before_closing_bracket)
+                        return false;
 
                     parent_.reporter_.error(
                         diagnostics::ClosingBracketMismatch,
@@ -273,11 +296,25 @@ namespace ance::ast
             {
               public:
                 void recover(
-                    antlr4::Parser* recognizer,
-                    std::exception_ptr const
+                    antlr4::Parser*          recognizer,
+                    std::exception_ptr const error
                 ) override
                 {
                     beginErrorCondition(recognizer);
+
+                    antlr4::ParserRuleContext* context = recognizer->getContext();
+                    bool const at_recovery_point       = isRecoveryPoint(context);
+
+                    while (true)
+                    {
+                        context->exception = error;
+                        if (isRecoveryPoint(context) || context->parent == nullptr) break;
+                        context = antlrcpp::downCast<antlr4::ParserRuleContext*>(
+                            context->parent
+                        );
+                    }
+
+                    if (!at_recovery_point) return;
 
                     auto* token_stream = recognizer->getTokenStream();
                     int   depth        = 0;
@@ -288,7 +325,11 @@ namespace ance::ast
 
                         if (type == antlr4::Token::EOF) break;
 
-                        if (depth == 0 && type == grammar::anceLexer::SEMICOLON) break;
+                        if (depth == 0 && type == grammar::anceLexer::SEMICOLON)
+                        {
+                            recognizer->consume();
+                            break;
+                        }
                         if (depth == 0 && type == grammar::anceLexer::CURLY_BRACKET_CLOSE)
                             break;
 
@@ -299,31 +340,52 @@ namespace ance::ast
                     }
                 }
 
-                antlr4::Token* recoverInline(antlr4::Parser* recognizer) override
+                [[noreturn]] antlr4::Token* recoverInline(
+                    antlr4::Parser* recognizer
+                ) override
                 {
-                    antlr4::InputMismatchException const mismatch = {recognizer};
+                    throw antlr4::InputMismatchException(recognizer);
+                }
 
-                    reportInputMismatch(recognizer, mismatch);
-                    recover(recognizer, std::make_exception_ptr(mismatch));
+                void sync(antlr4::Parser* recognizer) override
+                {
+                    if (inErrorRecoveryMode(recognizer)) return;
 
-                    return recognizer->getTokenStream()->LT(1);
+                    antlr4::atn::ATNState* state =
+                        recognizer->getInterpreter<antlr4::atn::ParserATNSimulator>()
+                            ->atn.states[recognizer->getState()];
+                    antlr4::misc::IntervalSet const next_tokens =
+                        recognizer->getATN().nextTokens(state);
+
+                    if (next_tokens.contains(antlr4::Token::EPSILON)
+                        || next_tokens.contains(recognizer->getTokenStream()->LA(1)))
+                        return;
+
+                    throw antlr4::InputMismatchException(recognizer);
                 }
 
               private:
+                static bool isRecoveryPoint(antlr4::ParserRuleContext const* context)
+                {
+                    size_t const rule = context->getRuleIndex();
+                    return rule == grammar::anceParser::RuleStatement
+                        || rule == grammar::anceParser::RuleDeclaration
+                        || rule == grammar::anceParser::RuleOrderedScopeFile
+                        || rule == grammar::anceParser::RuleUnorderedScopeFile;
+                }
+
                 static bool isOpen(size_t const type)
                 {
                     return type == grammar::anceLexer::BRACKET_OPEN
                         || type == grammar::anceLexer::SQUARE_BRACKET_OPEN
-                        || type == grammar::anceLexer::CURLY_BRACKET_OPEN
-                        || type == grammar::anceLexer::POINTY_BRACKET_OPEN;
+                        || type == grammar::anceLexer::CURLY_BRACKET_OPEN;
                 }
 
                 static bool isClose(size_t const type)
                 {
                     return type == grammar::anceLexer::BRACKET_CLOSE
                         || type == grammar::anceLexer::SQUARE_BRACKET_CLOSE
-                        || type == grammar::anceLexer::CURLY_BRACKET_CLOSE
-                        || type == grammar::anceLexer::POINTY_BRACKET_CLOSE;
+                        || type == grammar::anceLexer::CURLY_BRACKET_CLOSE;
                 }
             };
 
@@ -354,13 +416,12 @@ namespace ance::ast
             sources::SourceFile const* source_file_;
             grammar::anceParser&       parser_;
         };
-    }
 
     class SourceVisitor final : public grammar::anceBaseVisitor
     {
       public:
         SourceVisitor(utility::Optional<size_t> file_index, core::Reporter& reporter)
-            : file_index_(file_index),
+            : file_index_(std::move(file_index)),
               reporter_(reporter)
         {}
 
@@ -461,6 +522,8 @@ namespace ance::ast
         {
             if (context == nullptr)
                 return utility::makeOwned<ErrorDeclaration>(location());
+            if (context->exception != nullptr)
+                return utility::makeOwned<ErrorDeclaration>(location(context));
 
             if (std::any const result = visit(context); result.has_value())
                 return utility::wrap<Declaration>(result);
@@ -472,6 +535,8 @@ namespace ance::ast
         utility::Owned<Statement> expectStatement(T* context)
         {
             if (context == nullptr) return utility::makeOwned<ErrorStatement>(location());
+            if (context->exception != nullptr)
+                return utility::makeOwned<ErrorStatement>(location(context));
 
             if (std::any const result = visit(context); result.has_value())
                 return utility::wrap<Statement>(result);
@@ -484,6 +549,8 @@ namespace ance::ast
         {
             if (context == nullptr)
                 return utility::makeOwned<ErrorExpression>(location());
+            if (context->exception != nullptr)
+                return utility::makeOwned<ErrorExpression>(location(context));
 
             if (std::any const result = visit(context); result.has_value())
                 return utility::wrap<Expression>(result);
@@ -575,6 +642,196 @@ namespace ance::ast
             return core::BinaryOperator::UNSPECIFIED;
         }
 
+        core::BinaryOperator expectBinaryOperator(
+            grammar::anceParser::BinaryOperatorContext* context
+        )
+        {
+            if (context->binaryOperatorEquality() != nullptr)
+                return expectBinaryOperator(context->binaryOperatorEquality());
+            if (context->binaryOperatorRelational() != nullptr)
+                return expectBinaryOperator(context->binaryOperatorRelational());
+            if (context->binaryOperatorAdditive() != nullptr)
+                return expectBinaryOperator(context->binaryOperatorAdditive());
+
+            return expectBinaryOperator(context->binaryOperatorMultiplicative());
+        }
+
+        static size_t getBinaryOperatorPrecedence(
+            grammar::anceParser::BinaryOperatorContext* context
+        )
+        {
+            if (context->orOperator() != nullptr) return 1;
+            if (context->andOperator() != nullptr) return 2;
+            if (context->binaryOperatorEquality() != nullptr) return 3;
+            if (context->binaryOperatorRelational() != nullptr) return 4;
+            if (context->binaryOperatorAdditive() != nullptr) return 5;
+
+            return 6;
+        }
+
+        utility::Owned<Expression> combine(
+            utility::Owned<Expression>                  left,
+            grammar::anceParser::BinaryOperatorContext* context,
+            utility::Owned<Expression>                  right
+        )
+        {
+            core::Location location = left->location;
+            location.extend(right->location);
+
+            if (context->orOperator() != nullptr)
+            {
+                bool const negated = context->orOperator()->NOT() != nullptr;
+                return utility::makeOwned<Or>(
+                    std::move(left),
+                    negated,
+                    std::move(right),
+                    location
+                );
+            }
+
+            if (context->andOperator() != nullptr)
+            {
+                bool const negated = context->andOperator()->NOT() != nullptr;
+                return utility::makeOwned<And>(
+                    std::move(left),
+                    negated,
+                    std::move(right),
+                    location
+                );
+            }
+
+            core::BinaryOperator const op = expectBinaryOperator(context);
+            return utility::makeOwned<BinaryOperation>(
+                std::move(left),
+                op,
+                std::move(right),
+                location
+            );
+        }
+
+        /// Combines a flat sequence of operands and binary operators into one expression, using precedence climbing.
+        /// Operators of equal precedence group from left to right.
+        /// \param operands The operands, one more than there are operators.
+        /// \param operators The binary operators between the operands.
+        utility::Owned<Expression> applyBinaryOperators(
+            utility::List<utility::Owned<Expression>>                       operands,
+            std::vector<grammar::anceParser::BinaryOperatorContext*> const& operators
+        )
+        {
+            while (operands.size() < operators.size() + 1)
+                operands.emplace_back(utility::makeOwned<ErrorExpression>(location()));
+
+            size_t next_operator = 0;
+            return climbPrecedence(
+                std::move(operands.front()),
+                0,
+                operands,
+                operators,
+                next_operator
+            );
+        }
+
+        /// Combines the left operand with the operators starting at next_operator, as long as their precedence is at
+        /// least minimum_precedence. For example, with a minimum precedence of additive operators, a + b * c < d
+        /// stops before the < and returns a + (b * c). Advances next_operator past all operators it used.
+        utility::Owned<Expression> climbPrecedence(
+            utility::Owned<Expression>                 left,
+            size_t const                               minimum_precedence,
+            utility::List<utility::Owned<Expression>>& operands,
+            std::vector<grammar::anceParser::BinaryOperatorContext*> const& operators,
+            size_t&                                                         next_operator
+        )
+        {
+            while (next_operator < operators.size()
+                   && getBinaryOperatorPrecedence(operators[next_operator])
+                          >= minimum_precedence)
+            {
+                grammar::anceParser::BinaryOperatorContext* op = operators[next_operator];
+                size_t const op_precedence = getBinaryOperatorPrecedence(op);
+
+                next_operator += 1;
+                utility::Owned<Expression> right = std::move(operands[next_operator]);
+
+                while (next_operator < operators.size()
+                       && getBinaryOperatorPrecedence(operators[next_operator])
+                              > op_precedence)
+                {
+                    right = climbPrecedence(
+                        std::move(right),
+                        op_precedence + 1,
+                        operands,
+                        operators,
+                        next_operator
+                    );
+                }
+
+                left = combine(std::move(left), op, std::move(right));
+            }
+
+            return left;
+        }
+
+        /// Wraps the operand in the prefix operators written before it, so - not x becomes -(not x).
+        utility::Owned<Expression> applyUnaryOperators(
+            std::vector<grammar::anceParser::UnaryOperatorContext*> const& operators,
+            utility::Owned<Expression>                                     operand
+        )
+        {
+            for (grammar::anceParser::UnaryOperatorContext* op :
+                 std::views::reverse(operators))
+            {
+                core::Location location = this->location(op);
+                location.extend(operand->location);
+
+                operand = utility::makeOwned<UnaryOperation>(
+                    expectUnaryOperator(op),
+                    std::move(operand),
+                    location
+                );
+            }
+
+            return operand;
+        }
+
+        /// Wraps the operand in the calls and subscripts written after it, so f(1)[2] becomes (f(1))[2].
+        utility::Owned<Expression> applyPostfixOperators(
+            utility::Owned<Expression>                                       operand,
+            std::vector<grammar::anceParser::PostfixOperatorContext*> const& operators
+        )
+        {
+            for (grammar::anceParser::PostfixOperatorContext* op : operators)
+            {
+                core::Location location = operand->location;
+                location.extend(this->location(op));
+
+                if (op->arguments() != nullptr)
+                {
+                    utility::List<utility::Owned<Expression>> arguments;
+                    for (grammar::anceParser::ExpressionContext* argument :
+                         op->arguments()->expression())
+                        arguments.push_back(expectExpression(argument));
+
+                    operand = utility::makeOwned<Call>(
+                        std::move(operand),
+                        std::move(arguments),
+                        location
+                    );
+                    continue;
+                }
+
+                grammar::anceParser::ExpressionContext* index =
+                    op->subscript() != nullptr ? op->subscript()->expression() : nullptr;
+
+                operand = utility::makeOwned<Subscript>(
+                    std::move(operand),
+                    expectExpression(index),
+                    location
+                );
+            }
+
+            return operand;
+        }
+
         core::Assigner expectAssigner(grammar::anceParser::AssignerContext* context)
         {
             if (context == nullptr) return core::Assigner::UNSPECIFIED;
@@ -633,7 +890,8 @@ namespace ance::ast
         {
             trace("OrderedScopeFile", context);
 
-            return visit(context->statement());
+            Statement* statement = utility::unwrap(expectStatement(context->statement()));
+            return statement;
         }
 
         std::any visitRunnableDeclaration(
@@ -750,17 +1008,46 @@ namespace ance::ast
             return statement;
         }
 
-        std::any visitExpressionStatement(
-            grammar::anceParser::ExpressionStatementContext* context
+        std::any visitExpressionOrAssignmentStatement(
+            grammar::anceParser::ExpressionOrAssignmentStatementContext* context
         ) override
         {
-            trace("ExpressionStatement", context);
+            trace("ExpressionOrAssignmentStatement", context);
 
-            utility::Owned<Expression> expression =
-                expectExpression(context->expression());
+            utility::Owned<Expression> expression = [&] {
+                if (context->lambdaExpression() != nullptr)
+                    return expectExpression(context->lambdaExpression());
 
-            Statement* statement =
-                new Independent(std::move(expression), location(context));
+                utility::List<utility::Owned<Expression>> operands;
+                operands.push_back(applyPostfixOperators(
+                    expectExpression(context->simpleExpression()),
+                    context->postfixOperator()
+                ));
+                for (grammar::anceParser::OperandContext* operand : context->operand())
+                    operands.push_back(expectExpression(operand));
+
+                return applyBinaryOperators(
+                    std::move(operands),
+                    context->binaryOperator()
+                );
+            }();
+
+            if (context->assigner() == nullptr)
+            {
+                Statement* statement =
+                    new Independent(std::move(expression), location(context));
+                return statement;
+            }
+
+            core::Assigner const       assigner = expectAssigner(context->assigner());
+            utility::Owned<Expression> assigned = expectExpression(context->assigned);
+
+            Statement* statement = new Assignment(
+                std::move(expression),
+                assigner,
+                std::move(assigned),
+                location(context)
+            );
             return statement;
         }
 
@@ -797,25 +1084,6 @@ namespace ance::ast
                 std::move(type),
                 assigner,
                 std::move(expression),
-                location(context)
-            );
-            return statement;
-        }
-
-        std::any visitAssignmentStatement(
-            grammar::anceParser::AssignmentStatementContext* context
-        ) override
-        {
-            trace("AssignmentStatement", context);
-
-            utility::Owned<Expression> assignee = expectExpression(context->assignee);
-            core::Assigner const       assigner = expectAssigner(context->assigner());
-            utility::Owned<Expression> assigned = expectExpression(context->assgined);
-
-            Statement* statement = new Assignment(
-                std::move(assignee),
-                assigner,
-                std::move(assigned),
                 location(context)
             );
             return statement;
@@ -994,239 +1262,39 @@ namespace ance::ast
             return statement;
         }
 
-        std::any visitOrExpression(
-            grammar::anceParser::OrExpressionContext* context
-        ) override
+        std::any visitExpression(grammar::anceParser::ExpressionContext* context) override
         {
-            trace("OrExpression", context)
-                << ", count(expression)=" << context->andExpression().size();
+            trace("Expression", context)
+                << ", count(operand)=" << context->operand().size();
 
-            utility::Owned<Expression> left = expectExpression(context->andExpression(0));
+            if (context->ifExpression() != nullptr) return visit(context->ifExpression());
 
-            core::Location location = left->location;
-            for (size_t const index :
-                 std::views::iota(size_t {1}, context->andExpression().size()))
-            {
-                bool const negated = context->orOperator(index - 1)->NOT() != nullptr;
-                utility::Owned<Expression> right =
-                    expectExpression(context->andExpression(index));
+            if (context->lambdaExpression() != nullptr)
+                return visit(context->lambdaExpression());
 
-                location.extend(right->location);
-                left = utility::makeOwned<Or>(
-                    std::move(left),
-                    negated,
-                    std::move(right),
-                    location
-                );
-            }
+            utility::List<utility::Owned<Expression>> operands;
+            for (grammar::anceParser::OperandContext* operand : context->operand())
+                operands.push_back(expectExpression(operand));
 
-            Expression* expression = utility::unwrap(std::move(left));
+            Expression* expression = utility::unwrap(
+                applyBinaryOperators(std::move(operands), context->binaryOperator())
+            );
             return expression;
         }
 
-        std::any visitAndExpression(
-            grammar::anceParser::AndExpressionContext* context
-        ) override
+        std::any visitOperand(grammar::anceParser::OperandContext* context) override
         {
-            trace("AndExpression", context)
-                << ", count(expression)=" << context->equalityExpression().size();
+            trace("Operand", context);
 
-            utility::Owned<Expression> left =
-                expectExpression(context->equalityExpression(0));
+            utility::Owned<Expression> operand =
+                context->blockLikeExpression() != nullptr
+                    ? expectExpression(context->blockLikeExpression())
+                    : expectExpression(context->simpleExpression());
 
-            core::Location location = left->location;
-            for (size_t const index :
-                 std::views::iota(size_t {1}, context->equalityExpression().size()))
-            {
-                bool const negated = context->andOperator(index - 1)->NOT() != nullptr;
-                utility::Owned<Expression> right =
-                    expectExpression(context->equalityExpression(index));
-
-                location.extend(right->location);
-                left = utility::makeOwned<And>(
-                    std::move(left),
-                    negated,
-                    std::move(right),
-                    location
-                );
-            }
-
-            Expression* expression = utility::unwrap(std::move(left));
-            return expression;
-        }
-
-        std::any visitEqualityExpression(
-            grammar::anceParser::EqualityExpressionContext* context
-        ) override
-        {
-            trace("EqualityExpression", context)
-                << ", count(expression)=" << context->relationalExpression().size();
-
-            utility::Owned<Expression> left =
-                expectExpression(context->relationalExpression(0));
-
-            core::Location location = left->location;
-            for (size_t const index :
-                 std::views::iota(size_t {1}, context->relationalExpression().size()))
-            {
-                core::BinaryOperator const op =
-                    expectBinaryOperator(context->binaryOperatorEquality(index - 1));
-                utility::Owned<Expression> right =
-                    expectExpression(context->relationalExpression(index));
-
-                location.extend(right->location);
-                left = utility::makeOwned<BinaryOperation>(
-                    std::move(left),
-                    op,
-                    std::move(right),
-                    location
-                );
-            }
-
-            Expression* expression = utility::unwrap(std::move(left));
-            return expression;
-        }
-
-        std::any visitRelationalExpression(
-            grammar::anceParser::RelationalExpressionContext* context
-        ) override
-        {
-            trace("RelationalExpression", context)
-                << ", count(expression)=" << context->additiveExpression().size();
-
-            utility::Owned<Expression> left =
-                expectExpression(context->additiveExpression(0));
-
-            core::Location location = left->location;
-            for (size_t const index :
-                 std::views::iota(size_t {1}, context->additiveExpression().size()))
-            {
-                core::BinaryOperator const op =
-                    expectBinaryOperator(context->binaryOperatorRelational(index - 1));
-                utility::Owned<Expression> right =
-                    expectExpression(context->additiveExpression(index));
-
-                location.extend(right->location);
-                left = utility::makeOwned<BinaryOperation>(
-                    std::move(left),
-                    op,
-                    std::move(right),
-                    location
-                );
-            }
-
-            Expression* expression = utility::unwrap(std::move(left));
-            return expression;
-        }
-
-        std::any visitAdditiveExpression(
-            grammar::anceParser::AdditiveExpressionContext* context
-        ) override
-        {
-            trace("AdditiveExpression", context)
-                << ", count(expression)=" << context->multiplicativeExpression().size();
-
-            utility::Owned<Expression> left =
-                expectExpression(context->multiplicativeExpression(0));
-
-            core::Location location = left->location;
-            for (size_t const index :
-                 std::views::iota(size_t {1}, context->multiplicativeExpression().size()))
-            {
-                core::BinaryOperator const op =
-                    expectBinaryOperator(context->binaryOperatorAdditive(index - 1));
-                utility::Owned<Expression> right =
-                    expectExpression(context->multiplicativeExpression(index));
-
-                location.extend(right->location);
-                left = utility::makeOwned<BinaryOperation>(
-                    std::move(left),
-                    op,
-                    std::move(right),
-                    location
-                );
-            }
-
-            Expression* expression = utility::unwrap(std::move(left));
-            return expression;
-        }
-
-        std::any visitMultiplicativeExpression(
-            grammar::anceParser::MultiplicativeExpressionContext* context
-        ) override
-        {
-            trace("MultiplicativeExpression", context)
-                << ", count(expression)=" << context->unaryExpression().size();
-
-            utility::Owned<Expression> left =
-                expectExpression(context->unaryExpression(0));
-
-            core::Location location = left->location;
-            for (size_t const index :
-                 std::views::iota(size_t {1}, context->unaryExpression().size()))
-            {
-                core::BinaryOperator const op = expectBinaryOperator(
-                    context->binaryOperatorMultiplicative(index - 1)
-                );
-                utility::Owned<Expression> right =
-                    expectExpression(context->unaryExpression(index));
-
-                location.extend(right->location);
-                left = utility::makeOwned<BinaryOperation>(
-                    std::move(left),
-                    op,
-                    std::move(right),
-                    location
-                );
-            }
-
-            Expression* expression = utility::unwrap(std::move(left));
-            return expression;
-        }
-
-        std::any visitUnaryOperationExpression(
-            grammar::anceParser::UnaryOperationExpressionContext* context
-        ) override
-        {
-            trace("UnaryOperationExpression", context);
-
-            core::UnaryOperator const  op = expectUnaryOperator(context->unaryOperator());
-            utility::Owned<Expression> operand = expectExpression(context->target);
-
-            Expression* expression =
-                new UnaryOperation(op, std::move(operand), location(context));
-            return expression;
-        }
-
-        std::any visitCallExpression(
-            grammar::anceParser::CallExpressionContext* context
-        ) override
-        {
-            trace("CallExpression", context);
-
-            utility::Owned<Expression> callee = expectExpression(context->callee);
-
-            utility::List<utility::Owned<Expression>> arguments;
-            for (grammar::anceParser::ExpressionContext* expression :
-                 context->expression())
-                arguments.push_back(expectExpression(expression));
-
-            Expression* expression =
-                new Call(std::move(callee), std::move(arguments), location(context));
-            return expression;
-        }
-
-        std::any visitSubscriptExpression(
-            grammar::anceParser::SubscriptExpressionContext* context
-        ) override
-        {
-            trace("SubscriptExpression", context);
-
-            utility::Owned<Expression> indexed = expectExpression(context->indexed);
-            utility::Owned<Expression> index   = expectExpression(context->index);
-
-            Expression* expression =
-                new Subscript(std::move(indexed), std::move(index), location(context));
+            Expression* expression = utility::unwrap(applyUnaryOperators(
+                context->unaryOperator(),
+                applyPostfixOperators(std::move(operand), context->postfixOperator())
+            ));
             return expression;
         }
 
@@ -1824,6 +1892,7 @@ namespace ance::ast
         utility::Optional<size_t> file_index_;
         core::Reporter&           reporter_;
     };
+    }
 }
 
 struct ance::ast::Parser::Implementation

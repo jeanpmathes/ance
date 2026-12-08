@@ -15,9 +15,8 @@ declaration
 
 statement
     : '{' ( statement )* '}' # BlockStatement
-    | expression ';' # ExpressionStatement
+    | ( lambdaExpression | simpleExpression postfixOperator* ( binaryOperator operand )* ) ( assigner assigned=expression )? ';' # ExpressionOrAssignmentStatement
     | ('let' | VARIABLE) IDENTIFIER ':' varType=expression ( assigner assigned=expression )? ';' # BindStatement // todo: type inference - maybe before doing real type inference just do expansion to typeof(expression) if no type is set
-    | assignee=expression assigner assgined=expression ';' # AssignmentStatement
     | 'if' expression 'then' trueBlock=statement ( 'else' falseBlock=statement )? # IfStatement
     | 'loop' statement # LoopStatement
     | 'break' ';' # BreakStatement
@@ -34,71 +33,68 @@ matchCase
     | DEFAULT '=>' statement # DefaultMatchCase
     ;
 
-// While ANTLR4 generally supports putting all expressions into a single rule, using ordering for precedence,
-// in the case of this grammar this creates ambiguities. Consider the lambda and ifExpression rules,
-// which end in expressions. We want it to contain those expressions fully, not have the lambda or ifExpression be
-// part of the expression that follows it.
-
 expression
-    : orExpression
+    : operand ( binaryOperator operand )*
+    | ifExpression
+    | lambdaExpression
     ;
 
-orExpression
-    : andExpression ( orOperator andExpression )*
+operand
+    : unaryOperator* ( blockLikeExpression | simpleExpression ) postfixOperator*
+    ;
+
+ifExpression
+    : 'if' condition=expression 'then' trueBlock=expression 'else' falseBlock=expression
+    ;
+
+lambdaExpression
+    : '\\' ( '[' ']' )? '(' ( parameter (',' parameter)* )? ')' ( ':' type=expression )? ( ( '=>' body=expression ) | ( '{' ( statement )* '}' ) )
+    ;
+
+postfixOperator
+    : arguments
+    | subscript // todo: should become an operator
+    ;
+
+arguments
+    : '(' ( expression ( ',' expression )* )? ')'
+    ;
+
+subscript
+    : '[' expression ']'
+    ;
+
+blockLikeExpression
+    : 'match' condition=expression 'with' '{' ( matchExpressionCase ( ',' matchExpressionCase )* )? '}' # MatchExpression
+    | '{' ( statement )* ( '=>' expression )? '}' # BlockExpression
+    ;
+
+simpleExpression
+    : 'intrinsic' name=expression 'args' '(' (expression (',' expression)* )? ')' # IntrinsicExpression
+    | 'typeof' '(' expression (',' expression)* ')' # TypeOfExpression // todo: looks like a function, which is not ideal, but one might be able to make it a core function especially with inference, maybe it could then be typeof(#expr)
+    | '[' type=expression ';' length=expression ']' # ArrayTypeExpression
+    | '[' ( type=expression '|' )? ( expression ( ',' expression )* )? ']' # ArrayConstructorExpression
+    | '(' expression ')' # ParenthesisExpression
+    | IDENTIFIER # AccessExpression
+    | literal # LiteralExpression
+    | 'here' # HereExpression
     ;
 
 orOperator
     : (NOT)? 'or'
     ;
 
-andExpression
-    : equalityExpression ( andOperator equalityExpression )*
-    ;
-
 andOperator
     : ( NOT )? 'and'
     ;
 
-equalityExpression
-    : relationalExpression ( binaryOperatorEquality relationalExpression )*
-    ;
-
-relationalExpression
-    : additiveExpression ( binaryOperatorRelational additiveExpression )*
-    ;
-
-additiveExpression
-    : multiplicativeExpression ( binaryOperatorAdditive multiplicativeExpression )*
-    ;
-
-multiplicativeExpression
-    : unaryExpression ( binaryOperatorMultiplicative unaryExpression )*
-    ;
-
-unaryExpression
-    : unaryOperator target=unaryExpression # UnaryOperationExpression
-    | postfixExpression # PostfixExpressionExpression
-    ;
-
-postfixExpression
-    : callee=postfixExpression '(' (expression (',' expression)* )? ')' # CallExpression
-    | indexed=postfixExpression '[' index=expression ']' # SubscriptExpression // todo: should become an operator
-    | primaryExpression # PrimaryExpressionExpression
-    ;
-
-primaryExpression
-    : '\\' ( '[' ']' )? '(' ( parameter (',' parameter)* )? ')' ( ':' type=expression )? ( ( '=>' body=expression ) | ( '{' ( statement )* '}' ) ) # LambdaExpression
-    | 'intrinsic' name=expression 'args' '(' (expression (',' expression)* )? ')' # IntrinsicExpression
-    | 'typeof' '(' expression (',' expression)* ')' # TypeOfExpression // todo: looks like a function, which is not ideal, but one might be able to make it a core function especially with inference, maybe it could then be typeof(#expr)
-    | '[' type=expression ';' length=expression ']' # ArrayTypeExpression
-    | '[' ( type=expression '|' )? ( expression ( ',' expression )* )? ']' # ArrayConstructorExpression
-    | 'if' condition=expression 'then' trueBlock=expression 'else' falseBlock=expression # IfExpression
-    | 'match' condition=expression 'with' '{' ( matchExpressionCase ( ',' matchExpressionCase )* )? '}' # MatchExpression
-    | '{' ( statement )* ( '=>' expression )? '}' # BlockExpression
-    | '(' expression ')' # ParenthesisExpression
-    | IDENTIFIER # AccessExpression
-    | literal # LiteralExpression
-    | 'here' # HereExpression
+binaryOperator
+    : orOperator
+    | andOperator
+    | binaryOperatorEquality
+    | binaryOperatorRelational
+    | binaryOperatorAdditive
+    | binaryOperatorMultiplicative
     ;
 
 matchExpressionCase
@@ -177,7 +173,7 @@ DEFAULT : 'default' ;
 INTEGER : [0-9]+ ;
 
 IDENTIFIER : ( [_]* [\p{Alpha}\p{General_Category=Other_Letter}] [_\p{Alnum}\p{General_Category=Other_Letter}]* )
-           | [\p{Emoji}] ;
+           | [\p{ExtPict}] ;
 
 STRING : '"' .*? '"' ; // todo: handle escape sequences (see old grammar) - needs code changes to preserve printing and do correct escaping
 
