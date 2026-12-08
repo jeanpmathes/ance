@@ -61,6 +61,26 @@ public f ()
         );
     }
 
+    TEST_CASE(
+        "Functions created inside a called function remain callable after it returns",
+        "[language]"
+    )
+    {
+        test::checkSource(
+            test::SourceTest {
+                .source               = R"ance(
+{
+    let make: Function := \(): Function { return \(): Size => 42; };
+    let inner: Function := make();
+    assert inner() == 42;
+}
+)ance",
+                .expected_compilation = test::Compilation::SUCCESS,
+                .expected_output      = {}
+            }
+        );
+    }
+
     TEST_CASE("'Function' has no default value", "[language]")
     {
         test::checkSource(

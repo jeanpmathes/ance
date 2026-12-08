@@ -156,9 +156,6 @@ namespace ance
 
             return exit_code;
 
-            // todo: use code gen give each some a clone method (clone would need to handle refs, so not everything would be cloneable) that can clone them, use this to refactor Function - it currently keeps a const& to the body, but now function ctor could clone instead so the class can be streamlined
-            // todo: also implement function in such a way that it can be used as a key in a dictionary, should be immutable and support hashing / ordering / whatever
-
             // todo: try to get rid of the dynamic cast in Segementer for the control flow analysis, e.g. using a standard pass-through visitor that has nice default implementations for all methods (calling children) - generate that one
 
             // todo: maybe instead of string references for references/ownership of nodes, move out node constructors into separate variables, and use those variables, same for categories

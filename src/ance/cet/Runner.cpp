@@ -99,14 +99,17 @@ struct ance::cet::Runner::Implementation
         struct RunPoint
         {
             RunPoint(
-                bbt::BasicBlock const&                                     start,
+                utility::Shared<bbt::Flow const>                           executed_flow,
                 utility::Optional<utility::Shared<bbt::Type const>> const& type,
                 Scope*                                                     initial_scope
             )
-                : return_type(type),
-                  block(&start),
+                : flow(std::move(executed_flow)),
+                  return_type(type),
+                  block(&flow->entry),
                   scope(initial_scope)
             {}
+
+            utility::Shared<bbt::Flow const> flow;
 
             utility::Optional<utility::Shared<bbt::Type const>> return_type;
 
@@ -173,14 +176,17 @@ struct ance::cet::Runner::Implementation
             }
 
             void pushLevel(
-                bbt::BasicBlock const& start,
+                utility::Shared<bbt::Flow const> executed_flow,
                 utility::Optional<utility::Shared<bbt::Type const>> const&
                        expected_return_type,
                 Scope& initial_scope
             ) const
             {
-                RunPoint& lower_level =
-                    stack().emplace_back(start, expected_return_type, &initial_scope);
+                RunPoint& lower_level = stack().emplace_back(
+                    std::move(executed_flow),
+                    expected_return_type,
+                    &initial_scope
+                );
                 lower_level.target_stack_ = target_stack_;
             }
 
@@ -227,26 +233,30 @@ struct ance::cet::Runner::Implementation
         ~BBT() override = default;
 
         void schedule(
-            bbt::Flow const& flow,
+            utility::Shared<bbt::Flow const> flow,
             utility::Optional<utility::Shared<bbt::Type const>> const&
                    expected_return_type,
             Scope* scope
         )
         {
             reporter_.trace(diagnostics::RunnerScheduleFlow, core::Location::nowhere())
-                << "schedule flow {id=" << flow.id() << "}";
+                << "schedule flow {id=" << flow->id() << "}";
+
+            scheduled_flows_.emplace_back(flow);
 
             scope = scope != nullptr ? scope : &project_scope_;
-            run_points_.emplace_back(flow.entry, expected_return_type, scope);
+            run_points_.emplace_back(std::move(flow), expected_return_type, scope);
         }
 
         void scheduleCore(utility::Owned<bbt::Flow> flow)
         {
-            bbt::Flow const& flow_ref = *flow;
-
-            core_flows_.emplace_back(std::move(flow));
-
-            schedule(flow_ref, std::nullopt, core_language_scope_.get());
+            schedule(
+                utility::Shared<bbt::Flow const>(
+                    *utility::Owned<bbt::Flow>::release(std::move(flow))
+                ),
+                std::nullopt,
+                core_language_scope_.get()
+            );
         }
 
         [[nodiscard]] bool hasExecutableRunPoints() const
@@ -702,17 +712,15 @@ struct ance::cet::Runner::Implementation
                 << "post-visit link " << summary << " " << tracePosition(false);
         }
 
-        void doVisit(bbt::Flows const& flows) override
+        void doVisit(bbt::Flows const&) override
         {
-            scheduleFlows(flows);
+            assert(false);
         }
 
-        void doVisit(bbt::UnorderedScope const& scope) override
+        void doVisit(bbt::UnorderedScope const&) override
         {
             // todo: this is kinda wrong because it does not know in which flow to place the unordered flow
             assert(false); // todo: that is why we need to change this before we use it
-
-            scheduleUnorderedScope(scope, project_scope_);
         }
 
         void doVisit(bbt::Flow const&) override
@@ -1165,11 +1173,7 @@ struct ance::cet::Runner::Implementation
                 (*variable)->as<VariableRef>().value().write(deReference(argument));
             }
 
-            run_point.pushLevel(
-                function->body().entry,
-                function->returnType(),
-                function_scope
-            );
+            run_point.pushLevel(function->body(), function->returnType(), function_scope);
 
             yield();
         }
@@ -1304,7 +1308,10 @@ struct ance::cet::Runner::Implementation
             utility::Shared<bbt::Function> function = utility::makeShared<bbt::Function>(
                 signature,
                 return_type,
-                *function_constructor.body,
+                utility::Shared<bbt::Flow const>::alias(
+                    state_.current_run_point->flow,
+                    *function_constructor.body
+                ),
                 type_context_
             );
 
@@ -1659,23 +1666,15 @@ struct ance::cet::Runner::Implementation
             utility::Optional<utility::Owned<bbt::Flows>>(std::filesystem::path const&)>
             read_flows_;
 
-        void scheduleFlows(bbt::Flows const& flows)
+        void scheduleFlows(utility::Shared<bbt::Flows const> const& flows)
         {
-            for (auto const& flow : flows.flows)
+            for (auto const& flow : flows->flows)
             {
-                schedule(*flow, std::nullopt, &project_scope_);
-            }
-        }
-
-        void scheduleUnorderedScope(bbt::UnorderedScope const& scope, Scope& parent_scope)
-        {
-            Scope& unordered_scope = parent_scope.addChildScope(
-                utility::makeOwned<UnorderedScope>(parent_scope, type_context_)
-            );
-
-            for (auto const& flow : scope.flows)
-            {
-                schedule(*flow, std::nullopt, &unordered_scope);
+                schedule(
+                    utility::Shared<bbt::Flow const>::alias(flows, *flow),
+                    std::nullopt,
+                    &project_scope_
+                );
             }
         }
 
@@ -1689,18 +1688,17 @@ struct ance::cet::Runner::Implementation
                     return;
                 }
 
-                bbt::Flows const& flows_ref = **flows;
-
-                included_flows_.emplace_back(std::move(*flows));
-
-                scheduleFlows(flows_ref);
+                scheduleFlows(
+                    utility::Shared<bbt::Flows const>(
+                        *utility::Owned<bbt::Flows>::release(std::move(*flows))
+                    )
+                );
             };
 
         IntrinsicsRunner intrinsics_ {source_tree_, reporter_, type_context_, include_};
 
-        std::list<RunPoint>                       run_points_     = {};
-        utility::List<utility::Owned<bbt::Flow>>  core_flows_     = {};
-        utility::List<utility::Owned<bbt::Flows>> included_flows_ = {};
+        std::list<RunPoint>                             run_points_      = {};
+        utility::List<utility::Shared<bbt::Flow const>> scheduled_flows_ = {};
 
         utility::Owned<CoreScope> core_language_scope_;
         Scope&                    project_scope_;
@@ -1854,7 +1852,13 @@ struct ance::cet::Runner::Implementation
             return std::nullopt;
         }
 
-        bbt_->schedule(**flow, std::nullopt, nullptr);
+        bbt_->schedule(
+            utility::Shared<bbt::Flow const>(
+                *utility::Owned<bbt::Flow>::release(std::move(*flow))
+            ),
+            std::nullopt,
+            nullptr
+        );
 
         bool const ok = run(*bbt_);
 

@@ -24,19 +24,7 @@ namespace ance::bbt
         Function(
             Signature                   signature,
             utility::Shared<Type const> return_type,
-            Flow const&                 body,
-            TypeContext&                type_context
-        );
-        Function(
-            Signature                   signature,
-            utility::Shared<Type const> return_type,
-            utility::Shared<Flow>       body,
-            TypeContext&                type_context
-        );
-        Function(
-            Signature                   signature,
-            utility::Shared<Type const> return_type,
-            utility::Owned<Flow>        body,
+            utility::Shared<Flow const> body,
             TypeContext&                type_context
         );
         ~Function() override = default;
@@ -46,7 +34,7 @@ namespace ance::bbt
         [[nodiscard]] Signature const&            signature() const;
         [[nodiscard]] utility::Shared<Type const> returnType() const;
 
-        [[nodiscard]] Flow const& body() const;
+        [[nodiscard]] utility::Shared<Flow const> body() const;
 
         [[nodiscard]] std::string toString() const override;
         [[nodiscard]] bool        equals(Function const& other) const override;
@@ -55,8 +43,7 @@ namespace ance::bbt
         Signature                   signature_;
         utility::Shared<Type const> return_type_;
 
-        Flow const&                              body_;
-        utility::Optional<utility::Shared<Flow>> owned_body_;
+        utility::Shared<Flow const> body_;
     };
 }
 

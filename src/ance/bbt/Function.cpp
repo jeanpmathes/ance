@@ -9,42 +9,14 @@ namespace ance::bbt
     Function::Function(
         Signature                   signature,
         utility::Shared<Type const> return_type,
-        Flow const&                 body,
+        utility::Shared<Flow const> body,
         TypeContext&                type_context
     )
         : Value(type_context.Function(), type_context),
           ValueBase(),
           signature_(std::move(signature)),
           return_type_(std::move(return_type)),
-          body_(body)
-    {}
-
-    Function::Function(
-        Signature                   signature,
-        utility::Shared<Type const> return_type,
-        utility::Shared<Flow>       body,
-        TypeContext&                type_context
-    )
-        : Value(type_context.Function(), type_context),
-          ValueBase(),
-          signature_(std::move(signature)),
-          return_type_(std::move(return_type)),
-          body_(*body),
-          owned_body_(std::move(body))
-    {}
-
-    Function::Function(
-        Signature                   signature,
-        utility::Shared<Type const> return_type,
-        utility::Owned<Flow>        body,
-        TypeContext&                type_context
-    )
-        : Value(type_context.Function(), type_context),
-          ValueBase(),
-          signature_(std::move(signature)),
-          return_type_(std::move(return_type)),
-          body_(*body),
-          owned_body_(utility::Shared(*utility::Owned<Flow>::release(std::move(body))))
+          body_(std::move(body))
     {}
 
     core::Identifier const& Function::name() const
@@ -67,7 +39,7 @@ namespace ance::bbt
         return return_type_;
     }
 
-    Flow const& Function::body() const
+    utility::Shared<Flow const> Function::body() const
     {
         return body_;
     }
