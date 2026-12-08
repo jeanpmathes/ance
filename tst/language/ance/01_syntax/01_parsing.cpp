@@ -55,6 +55,37 @@ namespace ance
         );
     }
 
+    TEST_CASE(
+        "A missing semicolon does not hide errors in the next statement",
+        "[language]"
+    )
+    {
+        test::checkSource(
+            test::SourceTest {
+                .source = R"ance(
+{
+    let x: Size := 1
+    let y: Size := 2 3;
+}
+)ance",
+
+                .expected_compilation = test::Compilation::FAILURE,
+                .expected_output      = {
+                    {.level      = core::DiagnosticLevel::ERROR,
+                     .diagnostic = ast::diagnostics::MissingSemicolon,
+                     .parameters = test::parameters(),
+                     .location =
+                         test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 21)},
+                    {.level      = core::DiagnosticLevel::ERROR,
+                     .diagnostic = ast::diagnostics::MissingSemicolon,
+                     .parameters = test::parameters(),
+                     .location =
+                         test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 4, 21)}
+                }
+            }
+        );
+    }
+
     TEST_CASE("A missing closing bracket is reported", "[language]")
     {
         test::checkSource(

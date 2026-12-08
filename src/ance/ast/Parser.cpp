@@ -315,6 +315,9 @@ namespace ance::ast
                     }
 
                     if (!at_recovery_point) return;
+                    if (!is_follow_on_error_
+                        && isOnlySemicolonMissingBeforeNextRule(recognizer))
+                        return;
 
                     auto* token_stream = recognizer->getTokenStream();
                     int   depth        = 0;
@@ -338,6 +341,15 @@ namespace ance::ast
 
                         recognizer->consume();
                     }
+                }
+
+                void reportError(
+                    antlr4::Parser*                     recognizer,
+                    antlr4::RecognitionException const& error
+                ) override
+                {
+                    is_follow_on_error_ = inErrorRecoveryMode(recognizer);
+                    DefaultErrorStrategy::reportError(recognizer, error);
                 }
 
                 [[noreturn]] antlr4::Token* recoverInline(
@@ -365,6 +377,27 @@ namespace ance::ast
                 }
 
               private:
+                static bool isOnlySemicolonMissingBeforeNextRule(
+                    antlr4::Parser* recognizer
+                )
+                {
+                    bool const expects_semicolon =
+                        recognizer->getExpectedTokens().contains(
+                            static_cast<size_t>(grammar::anceLexer::SEMICOLON)
+                        );
+
+                    antlr4::atn::ATN const& atn = recognizer->getATN();
+                    antlr4::atn::ATNState*  rule_start =
+                        atn.ruleToStartState[recognizer->getContext()->getRuleIndex()];
+                    bool const next_starts_rule =
+                        atn.nextTokens(rule_start)
+                            .contains(recognizer->getTokenStream()->LA(1));
+
+                    return expects_semicolon && next_starts_rule;
+                }
+
+                bool is_follow_on_error_ = false;
+
                 static bool isRecoveryPoint(antlr4::ParserRuleContext const* context)
                 {
                     size_t const rule = context->getRuleIndex();
