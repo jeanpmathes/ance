@@ -167,6 +167,8 @@ namespace ance
             // todo: think of a way to split the large visitors into smaller files (so one header, multiple cpp, and a private header, could split for expressions/statements/...)
             // todo: analyze code quality after this
 
+            // todo: write some related documentation for this, repeat this note for the next step
+
             // todo: for the tests, instead of hardcoding locations for diagnostics, use something like {|#0:local|} and then one can use 0 to refer to that, should allow nesting
 
             // todo: write some related documentation for this, repeat this note for the next step
@@ -216,6 +218,8 @@ namespace ance
             // todo: go through things in first.ance, reduce it while doing that
             // todo: add coverage based tests for all current language functionality, should be specification-like, also use to enhance comments in code
             // todo: ideally, every compiler report error is caused at least once
+
+            // todo: also more unit tests
 
             // todo: think about doing som of generics earlier, e.g. without using {}, instead something like foo(x: Type)(y: x) which could be done with syntactic sugar already
             // todo: write some related documentation for this, repeat this note for the next step

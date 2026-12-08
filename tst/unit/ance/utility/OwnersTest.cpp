@@ -3,6 +3,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "ance/utility/Optional.h"
 #include "ance/utility/Owners.h"
 
 namespace
@@ -32,6 +33,32 @@ namespace
         {
             this->value = value;
         }
+    };
+
+    struct Outer
+    {
+        Value inner {7};
+    };
+
+    struct Tracked
+    {
+        explicit Tracked(int& destroyed) : destroyed(destroyed) {}
+
+        ~Tracked()
+        {
+            destroyed += 1;
+        }
+
+        int&  destroyed;
+        Value inner {7};
+    };
+
+    template<typename TargetT, typename OwnerArgumentT, typename TargetArgumentT>
+    concept Aliasable = requires {
+        ance::utility::Shared<TargetT>::alias(
+            std::declval<OwnerArgumentT>(),
+            std::declval<TargetArgumentT>()
+        );
     };
 }
 
@@ -87,5 +114,79 @@ namespace ance::utility
 
         CHECK(downcast.get() == derived.get());
         CHECK(downcast->value == 7);
+    }
+
+    TEST_CASE("Shared alias points at the target", "[unit]")
+    {
+        Shared<Outer> outer = ance::utility::makeShared<Outer>();
+        Shared<Value> inner = Shared<Value>::alias(outer, outer->inner);
+
+        CHECK(inner.get() == &outer->inner);
+        CHECK(inner->value == 7);
+    }
+
+    TEST_CASE("Shared alias keeps the owner alive", "[unit]")
+    {
+        int destroyed = 0;
+
+        {
+            Optional<Shared<Value const>> alias;
+
+            {
+                Shared<Tracked> owner = ance::utility::makeShared<Tracked>(destroyed);
+                alias                 = Shared<Value const>::alias(owner, owner->inner);
+            }
+
+            {
+                Shared<Value const> copy = *alias;
+
+                CHECK(destroyed == 0);
+                CHECK(copy->value == 7);
+            }
+
+            CHECK(destroyed == 0);
+            CHECK((*alias)->value == 7);
+        }
+
+        CHECK(destroyed == 1);
+    }
+
+    TEST_CASE("Shared alias from a const owner keeps the owner alive", "[unit]")
+    {
+        int destroyed = 0;
+
+        {
+            Optional<Shared<Value const>> alias;
+
+            {
+                Shared<Tracked> const owner =
+                    ance::utility::makeShared<Tracked>(destroyed);
+                alias = Shared<Value const>::alias(owner, owner->inner);
+
+                CHECK((*alias).get() == &owner->inner);
+            }
+
+            CHECK(destroyed == 0);
+            CHECK((*alias)->value == 7);
+        }
+
+        CHECK(destroyed == 1);
+    }
+
+    TEST_CASE("Shared alias only yields mutable targets from mutable owners", "[unit]")
+    {
+        STATIC_CHECK(Aliasable<Value, Shared<Outer>&, Value&>);
+        STATIC_CHECK(Aliasable<Value const, Shared<Outer> const&, Value const&>);
+        STATIC_CHECK(Aliasable<Value const, Shared<Outer const>&, Value const&>);
+
+        STATIC_CHECK_FALSE(Aliasable<Value, Shared<Outer> const&, Value&>);
+        STATIC_CHECK_FALSE(Aliasable<Value, Shared<Outer const>&, Value&>);
+    }
+
+    TEST_CASE("Shared alias rejects temporary targets", "[unit]")
+    {
+        STATIC_CHECK_FALSE(Aliasable<Value const, Shared<Outer>&, Value>);
+        STATIC_CHECK_FALSE(Aliasable<Value const, Shared<Outer> const&, Value>);
+        STATIC_CHECK_FALSE(Aliasable<Value, Shared<Outer>&, Value>);
     }
 }

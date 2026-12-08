@@ -161,6 +161,29 @@ bool ance::utility::Shared<T>::operator==(Shared const& other) const noexcept
 }
 
 template<typename T>
+template<typename OwnerT>
+    requires(!std::is_const_v<OwnerT>)
+ance::utility::Shared<T> ance::utility::Shared<T>::alias(Shared<OwnerT>& owner, T& target)
+{
+    assert(owner.value_);
+
+    return Shared(std::shared_ptr<T>(owner.value_, &target));
+}
+
+template<typename T>
+template<typename OwnerT>
+    requires std::is_const_v<T>
+ance::utility::Shared<T> ance::utility::Shared<T>::alias(
+    Shared<OwnerT> const& owner,
+    T&                    target
+)
+{
+    assert(owner.value_);
+
+    return Shared(std::shared_ptr<T>(owner.value_, &target));
+}
+
+template<typename T>
 T* ance::utility::Shared<T>::get()
 {
     return value_.get();

@@ -132,6 +132,22 @@ namespace ance::utility
 
         bool operator==(Shared const& other) const noexcept;
 
+        /// Creates a shared value that points at the target but shares ownership with the owner.
+        /// The target must live inside the value owned by the owner; this is not checked.
+        template<typename OwnerT>
+            requires(!std::is_const_v<OwnerT>)
+        static Shared alias(Shared<OwnerT>& owner, T& target);
+
+        /// Creates a shared value that points at the target but shares ownership with the owner.
+        /// The target must live inside the value owned by the owner; this is not checked.
+        /// As the owner is const, only a const target can be aliased.
+        template<typename OwnerT>
+            requires std::is_const_v<T>
+        static Shared alias(Shared<OwnerT> const& owner, T& target);
+
+        template<typename OwnerT>
+        static Shared alias(OwnerT&& owner, T&& target) = delete;
+
       private:
         explicit Shared(std::shared_ptr<T>&& value);
 
