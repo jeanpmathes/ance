@@ -167,14 +167,15 @@ namespace
 
     tree::Member convertOwnedMember(
         tree::Definition::OwnedMemberDefinition const& definition,
-        tree::Model&                                   model,
-        std::set<std::string> const&                   tree_node_names
+        tree::Model&                                   model
     )
     {
-        bool const is_child_node = tree_node_names.contains(definition.type);
+        std::string const type_name(definition.type.name);
+
+        bool const is_child_node = !definition.type.is_external;
         if (!is_child_node)
         {
-            model.external_forward_declarations.insert(definition.type);
+            model.external_forward_declarations.insert(type_name);
         }
 
         model.project_includes.insert("ance/utility/Owners.h");
@@ -185,24 +186,24 @@ namespace
         switch (definition.multiplicity)
         {
             case tree::Definition::Multiplicity::ONE:
-                full_type = owner + "<" + definition.type + ">";
+                full_type = owner + "<" + type_name + ">";
                 break;
 
             case tree::Definition::Multiplicity::ZERO_OR_ONE:
                 model.project_includes.insert("ance/utility/Containers.h");
-                full_type = "utility::Optional<" + owner + "<" + definition.type + ">>";
+                full_type = "utility::Optional<" + owner + "<" + type_name + ">>";
                 break;
 
             case tree::Definition::Multiplicity::ZERO_OR_MORE:
                 model.project_includes.insert("ance/utility/Containers.h");
-                full_type = "utility::List<" + owner + "<" + definition.type + ">>";
+                full_type = "utility::List<" + owner + "<" + type_name + ">>";
                 break;
         }
 
         return {
             .name         = definition.name,
             .type         = full_type,
-            .raw_type     = definition.type,
+            .raw_type     = type_name,
             .kind         = tree::MemberKind::OWNED,
             .transfer     = tree::Transfer::MOVE,
             .multiplicity = definition.multiplicity,
@@ -212,13 +213,14 @@ namespace
 
     tree::Member convertReferenceMember(
         tree::Definition::ReferenceMemberDefinition const& definition,
-        tree::Model&                                       model,
-        std::set<std::string> const&                       tree_node_names
+        tree::Model&                                       model
     )
     {
-        if (!tree_node_names.contains(definition.type))
+        std::string const type_name(definition.type.name);
+
+        if (definition.type.is_external)
         {
-            model.external_forward_declarations.insert(definition.type);
+            model.external_forward_declarations.insert(type_name);
         }
 
         switch (definition.multiplicity)
@@ -227,8 +229,8 @@ namespace
             case tree::Definition::Multiplicity::ZERO_OR_ONE:
                 return {
                     .name     = definition.name,
-                    .type     = definition.type,
-                    .raw_type = definition.type,
+                    .type     = type_name,
+                    .raw_type = type_name,
                     .kind     = tree::MemberKind::REFERENCE,
                     .transfer = definition.is_const ? tree::Transfer::REFERENCE
                                                     : tree::Transfer::MUTABLE_REFERENCE,
@@ -240,9 +242,9 @@ namespace
                 model.project_includes.insert("ance/utility/Containers.h");
                 return {
                     .name     = definition.name,
-                    .type     = "utility::List<std::reference_wrapper<" + definition.type
-                              + (definition.is_const ? " const" : "") + ">>",
-                    .raw_type = definition.type,
+                    .type         = "utility::List<std::reference_wrapper<" + type_name
+                                  + (definition.is_const ? " const" : "") + ">>",
+                    .raw_type     = type_name,
                     .kind     = tree::MemberKind::REFERENCE,
                     .transfer = tree::Transfer::MOVE,
                     .multiplicity = definition.multiplicity
@@ -254,8 +256,7 @@ namespace
 
     std::vector<tree::Member> convertMembers(
         tree::Definition::NodeBuilder const& node_builder,
-        tree::Model&                         model,
-        std::set<std::string> const&         tree_node_names
+        tree::Model&                         model
     )
     {
         std::vector<tree::Member> members;
@@ -279,9 +280,7 @@ namespace
                             tree::Definition::OwnedMemberDefinition>
                     )
                     {
-                        members.push_back(
-                            convertOwnedMember(definition, model, tree_node_names)
-                        );
+                        members.push_back(convertOwnedMember(definition, model));
                     }
                     else if constexpr (
                         std::is_same_v<
@@ -289,9 +288,7 @@ namespace
                             tree::Definition::ReferenceMemberDefinition>
                     )
                     {
-                        members.push_back(
-                            convertReferenceMember(definition, model, tree_node_names)
-                        );
+                        members.push_back(convertReferenceMember(definition, model));
                     }
                 },
                 member_definition
@@ -307,32 +304,6 @@ namespace
         }
 
         return members;
-    }
-
-    std::set<std::string> collectTreeNodeNames(
-        tree::Definition::TreeBuilder const& builder
-    )
-    {
-        std::set<std::string> tree_node_names = {"Node"};
-
-        for (tree::Definition::NodeBuilder const& node_builder : builder.nodes)
-        {
-            tree_node_names.insert(node_builder.name);
-        }
-
-        for (tree::Definition::CategoryBuilder const& category_builder :
-             builder.categories)
-        {
-            tree_node_names.insert(category_builder.name);
-
-            for (tree::Definition::NodeBuilder const& node_builder :
-                 category_builder.nodes)
-            {
-                tree_node_names.insert(node_builder.name);
-            }
-        }
-
-        return tree_node_names;
     }
 
     std::vector<tree::Method> convertMethods(
@@ -355,17 +326,16 @@ namespace
     tree::Node buildConcreteNode(
         tree::Definition::NodeBuilder const& node_builder,
         std::size_t const                    base_node_index,
-        tree::Model&                         model,
-        std::set<std::string> const&         tree_node_names
+        tree::Model&                         model
     )
     {
         return {
-            .name            = node_builder.name,
+            .name            = std::string(node_builder.node.name),
             .description     = splitLines(node_builder.description),
             .is_abstract     = false,
             .base_node_index = base_node_index,
             .category_index  = std::nullopt,
-            .members         = convertMembers(node_builder, model, tree_node_names),
+            .members         = convertMembers(node_builder, model),
             .methods         = convertMethods(node_builder.methods),
             .brief_summary   = node_builder.brief_summary
         };
@@ -390,8 +360,6 @@ namespace tree
             model.standard_includes.insert("utility");
         }
 
-        std::set<std::string> const tree_node_names = collectTreeNodeNames(builder);
-
         model.nodes.push_back(
             {.name = "Node",
              .description =
@@ -413,7 +381,7 @@ namespace tree
         {
             model.top_level_node_indices.push_back(model.nodes.size());
             model.nodes.push_back(
-                buildConcreteNode(node_builder, ROOT_NODE_INDEX, model, tree_node_names)
+                buildConcreteNode(node_builder, ROOT_NODE_INDEX, model)
             );
         }
 
@@ -423,7 +391,7 @@ namespace tree
             std::size_t const base_node_index = model.nodes.size();
 
             model.nodes.push_back(
-                {.name            = category_builder.name,
+                {.name            = std::string(category_builder.category.name),
                  .description     = splitLines(category_builder.description),
                  .is_abstract     = true,
                  .base_node_index = ROOT_NODE_INDEX,
@@ -437,16 +405,13 @@ namespace tree
             for (Definition::NodeBuilder const& node_builder : category_builder.nodes)
             {
                 node_indices.push_back(model.nodes.size());
-                model.nodes.push_back(buildConcreteNode(
-                    node_builder,
-                    base_node_index,
-                    model,
-                    tree_node_names
-                ));
+                model.nodes.push_back(
+                    buildConcreteNode(node_builder, base_node_index, model)
+                );
             }
 
             model.categories.push_back(
-                {.name                = category_builder.name,
+                {.name                = std::string(category_builder.category.name),
                  .description         = category_builder.description,
                  .category_node_index = base_node_index,
                  .node_indices        = std::move(node_indices)}

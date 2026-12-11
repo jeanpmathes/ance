@@ -8,6 +8,7 @@
 #include <optional>
 #include <source_location>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -26,6 +27,45 @@ namespace tree
         struct CategoryBuilder;
         struct NodeBuilder;
 
+        /// A handle for a type used in a tree: a node, a category, or an external
+        /// type. Handles are declared before the tree is built, so that members can
+        /// use them as types even before the node or category itself is defined.
+        struct Type
+        {
+            std::string_view name;
+            bool             is_external;
+
+          protected:
+            constexpr Type(std::string_view const type_name, bool const external)
+                : name(type_name),
+                  is_external(external)
+            {}
+        };
+
+        /// A handle for a node, see Type.
+        struct Node : Type
+        {
+            explicit constexpr Node(std::string_view const node_name)
+                : Type(node_name, false)
+            {}
+        };
+
+        /// A handle for a category, see Type.
+        struct Category : Type
+        {
+            explicit constexpr Category(std::string_view const category_name)
+                : Type(category_name, false)
+            {}
+        };
+
+        /// A handle for a type that is not part of the tree, see Type.
+        struct External : Type
+        {
+            explicit constexpr External(std::string_view const external_name)
+                : Type(external_name, true)
+            {}
+        };
+
         struct
             TreeBuilder // todo: maybe there is a nicer way to write the builder and design the API
         {
@@ -35,12 +75,12 @@ namespace tree
             std::vector<NodeBuilder>     nodes      = {};
 
             TreeBuilder& category(
-                std::string const&                           category_name,
+                Category const&                              category,
                 std::string const&                           category_description,
                 std::function<void(CategoryBuilder&)> const& builder
             );
             TreeBuilder& node(
-                std::string const&                       node_name,
+                Node const&                              node,
                 std::string const&                       node_description,
                 std::function<void(NodeBuilder&)> const& builder
             );
@@ -54,14 +94,14 @@ namespace tree
 
         struct CategoryBuilder
         {
-            std::string name;
+            Category    category;
             std::string description;
 
             std::vector<NodeBuilder>      nodes   = {};
             std::vector<MethodDefinition> methods = {};
 
             CategoryBuilder& node(
-                std::string const&                       node_name,
+                Node const&                              node,
                 std::string const&                       node_description,
                 std::function<void(NodeBuilder&)> const& builder
             );
@@ -104,7 +144,7 @@ namespace tree
 
         struct OwnedMemberDefinition
         {
-            std::string  type;
+            Type         type;
             std::string  name;
             Multiplicity multiplicity = Multiplicity::ONE;
             bool         shared       = false;
@@ -114,7 +154,7 @@ namespace tree
 
         struct ReferenceMemberDefinition
         {
-            std::string  type;
+            Type         type;
             std::string  name;
             Multiplicity multiplicity = Multiplicity::ONE;
             bool         is_const     = true;
@@ -145,7 +185,7 @@ namespace tree
 
         struct NodeBuilder
         {
-            std::string name;
+            Node        node;
             std::string description;
 
             std::vector<MemberDefinition> members = {};
@@ -158,19 +198,19 @@ namespace tree
                 std::string const& attribute_name
             );
             NodeBuilder& owned(
-                std::string const& owned_type,
+                Type const&        owned_type,
                 std::string const& owned_name,
                 Multiplicity       multiplicity = Multiplicity::ONE,
                 bool               shared       = false
             );
             NodeBuilder& container(
-                std::string const& container_type,
+                Type const&        container_type,
                 std::string const& container_name,
                 Multiplicity       multiplicity = Multiplicity::ONE,
                 bool               shared       = false
             );
             NodeBuilder& reference(
-                std::string const& reference_type,
+                Type const&        reference_type,
                 std::string const& reference_name,
                 Multiplicity       multiplicity = Multiplicity::ONE,
                 bool               is_const     = true

@@ -156,8 +156,7 @@ namespace ance
 
             return exit_code;
 
-            // todo: maybe instead of string references for references/ownership of nodes, move out node constructors into separate variables, and use those variables, same for categories
-            // todo: and maybe allow tree inheritance, so basing AST on EST, maybe even make the generated code compatible
+            // todo: allow tree inheritance, so basing AST on EST, maybe even make the generated code compatible
 
             // todo: think of a way to split the large visitors into smaller files (so one header, multiple cpp, and a private header, could split for expressions/statements/...)
             // todo: analyze code quality after this
