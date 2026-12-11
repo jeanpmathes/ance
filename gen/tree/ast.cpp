@@ -6,11 +6,13 @@ namespace
     constexpr tree::Definition::Node     MatchCase {"MatchCase"};
     constexpr tree::Definition::Node     MatchExpressionCase {"MatchExpressionCase"};
     constexpr tree::Definition::Node     Parameter {"Parameter"};
+
     constexpr tree::Definition::Category Declaration {"Declaration"};
     constexpr tree::Definition::Node     ErrorDeclaration {"ErrorDeclaration"};
     constexpr tree::Definition::Node     RunnableDeclaration {"RunnableDeclaration"};
     constexpr tree::Definition::Node     NameDeclaration {"NameDeclaration"};
     constexpr tree::Definition::Node     FunctionDeclaration {"FunctionDeclaration"};
+
     constexpr tree::Definition::Category Statement {"Statement"};
     constexpr tree::Definition::Node     ErrorStatement {"ErrorStatement"};
     constexpr tree::Definition::Node     Block {"Block"};
@@ -26,6 +28,8 @@ namespace
     constexpr tree::Definition::Node     Match {"Match"};
     constexpr tree::Definition::Node     Erase {"Erase"};
     constexpr tree::Definition::Node     Assert {"Assert"};
+    constexpr tree::Definition::Node     Pass {"Pass"};
+
     constexpr tree::Definition::Category Expression {"Expression"};
     constexpr tree::Definition::Node     ErrorExpression {"ErrorExpression"};
     constexpr tree::Definition::Node     And {"And"};
@@ -332,7 +336,8 @@ namespace
                         Assert,
                         "Asserts that a condition is true. If not, execution is stopped.",
                         [](auto& node) { node.owned(Expression, "condition"); }
-                    );
+                    )
+                    .node(Pass, "Pass statement, a no-op.", [](auto&) {});
             }
         )
         .category(

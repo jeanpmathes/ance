@@ -156,7 +156,13 @@ namespace ance
 
             return exit_code;
 
+            // todo: bring the  \() { … }() back, changing the two files first.ance and included.nc
+            // todo: requires grammar changes and split into two for lambda
+
+            // todo: think about function constructor in EST, maybe make it lambda there as well
+
             // todo: allow tree inheritance, so basing AST on EST, maybe even make the generated code compatible
+            // todo: also, rename EST then, because it would not be expanded
 
             // todo: think of a way to split the large visitors into smaller files (so one header, multiple cpp, and a private header, could split for expressions/statements/...)
             // todo: analyze code quality after this

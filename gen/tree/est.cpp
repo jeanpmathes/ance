@@ -5,9 +5,11 @@ namespace
     constexpr tree::Definition::Node     File {"File"};
     constexpr tree::Definition::Node     MatchCase {"MatchCase"};
     constexpr tree::Definition::Node     Parameter {"Parameter"};
+
     constexpr tree::Definition::Category Declaration {"Declaration"};
     constexpr tree::Definition::Node     RunnableDeclaration {"RunnableDeclaration"};
     constexpr tree::Definition::Node     NameDeclaration {"NameDeclaration"};
+
     constexpr tree::Definition::Category Statement {"Statement"};
     constexpr tree::Definition::Node     ErrorStatement {"ErrorStatement"};
     constexpr tree::Definition::Node     Pass {"Pass"};
@@ -23,6 +25,7 @@ namespace
     constexpr tree::Definition::Node     Bind {"Bind"};
     constexpr tree::Definition::Node     Erase {"Erase"};
     constexpr tree::Definition::Node     Assert {"Assert"};
+
     constexpr tree::Definition::Category Expression {"Expression"};
     constexpr tree::Definition::Node     ErrorExpression {"ErrorExpression"};
     constexpr tree::Definition::Node     Intrinsic {"Intrinsic"};

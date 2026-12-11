@@ -1,1 +1,4 @@
-target_sources(ance_language_tests PRIVATE 01_parsing.cpp 02_let.cpp 03_if.cpp 04_match.cpp 05_loop.cpp 06_while.cpp 07_assert.cpp 08_lambda.cpp 09_return.cpp 10_do_declaration.cpp 11_name_declaration.cpp 12_function_declaration.cpp 13_operators.cpp 14_array.cpp)
+add_subdirectory(01_general)
+add_subdirectory(02_declarations)
+add_subdirectory(03_statements)
+add_subdirectory(04_expressions)

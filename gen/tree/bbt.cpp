@@ -8,12 +8,14 @@ namespace
     constexpr tree::Definition::Node     BasicBlock {"BasicBlock"};
     constexpr tree::Definition::Node     SwitchCase {"SwitchCase"};
     constexpr tree::Definition::Node     Parameter {"Parameter"};
+
     constexpr tree::Definition::Category Link {"Link"};
     constexpr tree::Definition::Node     ErrorLink {"ErrorLink"};
     constexpr tree::Definition::Node     Return {"Return"};
     constexpr tree::Definition::Node     Branch {"Branch"};
     constexpr tree::Definition::Node     Jump {"Jump"};
     constexpr tree::Definition::Node     Switch {"Switch"};
+
     constexpr tree::Definition::Category Statement {"Statement"};
     constexpr tree::Definition::Node     ErrorStatement {"ErrorStatement"};
     constexpr tree::Definition::Node     Pass {"Pass"};
@@ -41,6 +43,7 @@ namespace
     constexpr tree::Definition::Node     OrderedScopeEnter {"OrderedScopeEnter"};
     constexpr tree::Definition::Node     OrderedScopeExit {"OrderedScopeExit"};
     constexpr tree::Definition::Node     SetReturnValue {"SetReturnValue"};
+
     constexpr tree::Definition::External Value {"Value"};
 }
 

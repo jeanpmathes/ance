@@ -1,9 +1,10 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "SourceTest.h"
 #include "ance/bbt/Diagnostics.h"
 #include "ance/cet/Diagnostics.h"
 #include "ance/est/Diagnostics.h"
+
+#include "SourceTest.h"
 
 namespace ance
 {

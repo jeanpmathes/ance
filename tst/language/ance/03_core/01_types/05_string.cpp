@@ -1,7 +1,8 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "SourceTest.h"
 #include "ance/cet/Diagnostics.h"
+
+#include "SourceTest.h"
 
 namespace ance
 {

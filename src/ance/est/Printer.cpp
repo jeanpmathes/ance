@@ -285,7 +285,9 @@ struct ance::est::Printer::Implementation
             print("]");
         }
 
-        void doVisit(FunctionConstructor const& function_constructor) override
+        void doVisit(
+            FunctionConstructor const& function_constructor
+        ) override // todo: not sure whether I am actually a fan of this
         {
             print("Function(Signature(#");
             print(function_constructor.name);
