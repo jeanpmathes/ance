@@ -40,7 +40,6 @@ namespace
     constexpr tree::Definition::Node     FloatingPointLiteral {"FloatingPointLiteral"};
     constexpr tree::Definition::Node     StringLiteral {"StringLiteral"};
     constexpr tree::Definition::Node     BoolLiteral {"BoolLiteral"};
-    constexpr tree::Definition::Node     Default {"Default"};
     constexpr tree::Definition::Node     Here {"Here"};
     constexpr tree::Definition::Node     UnaryOperation {"UnaryOperation"};
     constexpr tree::Definition::Node     BinaryOperation {"BinaryOperation"};
@@ -399,11 +398,6 @@ namespace
                     [](auto& node) {
                         node.attribute(tree::Definition::AttributeType::BOOL, "value");
                     }
-                )
-                .node(
-                    Default,
-                    "Provides the default value for a type.",
-                    [](auto& node) { node.owned(Expression, "type"); }
                 )
                 .node(
                     Here,

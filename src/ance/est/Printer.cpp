@@ -345,13 +345,6 @@ struct ance::est::Printer::Implementation
             print(bool_literal.value ? "true" : "false");
         }
 
-        void doVisit(Default const& default_value) override
-        {
-            print("default (");
-            visit(*default_value.type);
-            print(")");
-        }
-
         void doVisit(Here const&) override
         {
             print("here");

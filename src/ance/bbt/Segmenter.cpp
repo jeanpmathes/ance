@@ -1625,19 +1625,6 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        Result doVisit(est::Default const& default_value) override
-        {
-            Builder builder(*this);
-
-            auto& type =
-                builder.addTemporary("Default_Type", default_value.type->location);
-            builder.addSegmented(*default_value.type, type);
-
-            builder.addStatement<Default>(type, destination(), default_value.location);
-
-            return builder.take();
-        }
-
         Result doVisit(est::Here const& here) override
         {
             Builder builder(*this);

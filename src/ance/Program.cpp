@@ -156,9 +156,6 @@ namespace ance
 
             return exit_code;
 
-            // todo: bring the  \() { … }() back, changing the two files first.ance and included.nc
-            // todo: requires grammar changes and split into two for lambda
-
             // todo: think about function constructor in EST, maybe make it lambda there as well
 
             // todo: allow tree inheritance, so basing AST on EST, maybe even make the generated code compatible
