@@ -887,14 +887,10 @@ struct ance::est::Expander::Implementation
             {
                 result = expand(**block_expression.result);
             }
-            else
-            {
-                result = utility::makeOwned<UnitLiteral>(block_expression.location);
-            }
 
             return utility::makeOwned<BlockExpression>(
                 builder.take(),
-                std::move(result.value()),
+                std::move(result),
                 block_expression.location
             );
         }

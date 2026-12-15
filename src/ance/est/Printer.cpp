@@ -243,14 +243,20 @@ struct ance::est::Printer::Implementation
             print("{");
             line();
             enter();
+
             for (auto& statement : block_expression.statements)
             {
                 visit(*statement);
                 line();
             }
-            print("=> ");
-            visit(*block_expression.result);
-            line();
+
+            if (block_expression.result.hasValue())
+            {
+                print("=> ");
+                visit(**block_expression.result);
+                line();
+            }
+
             exit();
             print("}");
         }

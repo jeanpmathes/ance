@@ -1410,9 +1410,19 @@ struct ance::bbt::Segmenter::Implementation
                         builder.addSegmented(*statement);
                     }
 
+                    if (!node.result.hasValue())
+                    {
+                        builder.addStatement<Constant>(
+                            Unit::make(type_context_),
+                            destination(),
+                            node.location
+                        );
+                        return;
+                    }
+
                     auto& result_tmp =
                         builder.addTemporary("BlockExpression_Result", node.location);
-                    builder.addSegmented(*node.result, result_tmp);
+                    builder.addSegmented(**node.result, result_tmp);
                     builder.addStatement<Dereference>(
                         result_tmp,
                         destination(),

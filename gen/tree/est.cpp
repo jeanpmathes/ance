@@ -312,7 +312,11 @@ namespace
                             "statements",
                             tree::Definition::Multiplicity::ZERO_OR_MORE
                         );
-                        node.owned(Expression, "result");
+                        node.owned(
+                            Expression,
+                            "result",
+                            tree::Definition::Multiplicity::ZERO_OR_ONE
+                        );
                     }
                 )
                 .node(
