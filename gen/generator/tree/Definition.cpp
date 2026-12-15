@@ -302,11 +302,16 @@ namespace tree
 
     Definition::NodeBuilder& Definition::NodeBuilder::attribute(
         AttributeType const attribute_type,
-        std::string const&  attribute_name
+        std::string const&  attribute_name,
+        Multiplicity const  multiplicity
     )
     {
         members.emplace_back(
-            AttributeDefinition {.type = attribute_type, .name = attribute_name}
+            AttributeDefinition {
+                .type         = attribute_type,
+                .name         = attribute_name,
+                .multiplicity = multiplicity
+            }
         );
 
         return *this;

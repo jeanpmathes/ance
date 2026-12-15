@@ -32,7 +32,7 @@ namespace
     constexpr tree::Definition::Node     Parenthesis {"Parenthesis"};
     constexpr tree::Definition::Node     Call {"Call"};
     constexpr tree::Definition::Node     Subscript {"Subscript"};
-    constexpr tree::Definition::Node     FunctionConstructor {"FunctionConstructor"};
+    constexpr tree::Definition::Node     Lambda {"Lambda"};
     constexpr tree::Definition::Node     Access {"Access"};
     constexpr tree::Definition::Node     UnitLiteral {"UnitLiteral"};
     constexpr tree::Definition::Node     SizeLiteral {"SizeLiteral"};
@@ -344,21 +344,26 @@ namespace
                         node.owned(Expression, "index");
                     }
                 )
-                // todo: make this an actual constructor of function types
                 .node(
-                    FunctionConstructor,
-                    "Creates a function.",
+                    Lambda,
+                    "A lambda expression creates a function, which can optionally be "
+                    "named.",
                     [](auto& node) {
                         node.attribute(
                             tree::Definition::AttributeType::IDENTIFIER,
-                            "name"
+                            "name",
+                            tree::Definition::Multiplicity::ZERO_OR_ONE
                         );
                         node.owned(
                             Parameter,
                             "parameters",
                             tree::Definition::Multiplicity::ZERO_OR_MORE
                         );
-                        node.owned(Expression, "return_type");
+                        node.owned(
+                            Expression,
+                            "return_type",
+                            tree::Definition::Multiplicity::ZERO_OR_ONE
+                        );
                         node.owned(Statement, "body");
                     }
                 )

@@ -248,6 +248,8 @@ struct ance::bbt::Printer::Implementation
 
         void doVisit(FunctionConstructor const& function_constructor) override
         {
+            // todo: Capture could take a list of entries, each entry is name + type + (either value or reference)
+
             print(function_constructor.destination.id());
             print(" ");
             print(core::Assigner::MOVE_ASSIGNMENT);

@@ -516,6 +516,14 @@ namespace ance::ast
             );
         }
 
+        utility::Optional<core::Identifier> optionalIdentifier(
+            antlr4::tree::TerminalNode* terminal_node
+        ) const
+        {
+            if (terminal_node == nullptr) return std::nullopt;
+            return identifier(terminal_node);
+        }
+
         // ReSharper disable once CppMemberFunctionMayBeConst
         core::Reporter::MessageBuilder trace(
             std::string_view const           node_name,
@@ -1350,14 +1358,14 @@ namespace ance::ast
                 return_type = expectExpression(context->type);
             }
 
-            utility::Optional<utility::Owned<Statement>> body = utility::wrap<Statement>(
-                createBlockStatement(context->statement(), location(context))
+            auto body = utility::Owned<Statement>(
+                *createBlockStatement(context->statement(), location(context))
             );
 
             Expression* expression = new Lambda(
+                optionalIdentifier(context->IDENTIFIER()),
                 std::move(parameters),
                 std::move(return_type),
-                std::nullopt,
                 std::move(body),
                 location(context)
             );
@@ -1379,13 +1387,13 @@ namespace ance::ast
                 return_type = expectExpression(context->type);
             }
 
-            utility::Optional body = expectExpression(context->body);
+            utility::Owned<Expression> body = expectExpression(context->body);
 
-            Expression* expression = new Lambda(
+            Expression* expression = new ExpressionLambda(
+                optionalIdentifier(context->IDENTIFIER()),
                 std::move(parameters),
                 std::move(return_type),
                 std::move(body),
-                std::nullopt,
                 location(context)
             );
             return expression;

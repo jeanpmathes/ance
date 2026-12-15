@@ -140,6 +140,7 @@ namespace tree
         {
             AttributeType type;
             std::string   name;
+            Multiplicity  multiplicity = Multiplicity::ONE;
         };
 
         struct OwnedMemberDefinition
@@ -195,7 +196,8 @@ namespace tree
 
             NodeBuilder& attribute(
                 AttributeType      attribute_type,
-                std::string const& attribute_name
+                std::string const& attribute_name,
+                Multiplicity       multiplicity = Multiplicity::ONE
             );
             NodeBuilder& owned(
                 Type const&        owned_type,

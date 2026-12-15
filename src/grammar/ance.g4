@@ -50,11 +50,11 @@ ifExpression
     ;
 
 lambdaBlockExpression
-    : '\\' ( '[' ']' )? '(' ( parameter (',' parameter)* )? ')' ( ':' type=expression )? '{' ( statement )* '}'
+    : '\\' ( IDENTIFIER )? ( '[' ']' )? '(' ( parameter (',' parameter)* )? ')' ( ':' type=expression )? '{' ( statement )* '}'
     ;
 
 lambdaArrowExpression
-    : '\\' ( '[' ']' )? '(' ( parameter (',' parameter)* )? ')' ( ':' type=expression )? '=>' body=expression
+    : '\\' ( IDENTIFIER )? ( '[' ']' )? '(' ( parameter (',' parameter)* )? ')' ( ':' type=expression )? '=>' body=expression
     ;
 
 postfixOperator

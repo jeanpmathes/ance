@@ -7,9 +7,11 @@
 
 namespace ance
 {
-    // Lambda expression can be used to create anonymous functions, and they expand
-    // to anonymous function constructor calls. Lambdas do not support any capture
-    // of names of ordered scopes.
+    // Lambda expression can be used to create functions. Lambdas do not support any
+    // capture of names of ordered scopes.
+    //
+    // A lambda can optionally be given a name. The name does not bind anything in any
+    // scope. Lambdas without a name get a generated name.
     //
     // Lambda expressions support two declaration styles, one with an expression, the other
     // with statements. In the case of expressions, the result of the expression is also
@@ -328,6 +330,132 @@ namespace ance
 
              .expected_compilation = test::Compilation::SUCCESS,
              .expected_output      = {test::log("OK")}}
+        );
+    }
+
+    TEST_CASE(
+        "A named lambda expression with a statement body can be called",
+        "[language]"
+    )
+    {
+        test::checkSource(
+            {.source = R"ance(
+{
+    let f: Function := \double[](x: Size): Size { return x * 2; };
+    assert f(21) == 42;
+}
+)ance",
+
+             .expected_compilation = test::Compilation::SUCCESS}
+        );
+    }
+
+    TEST_CASE(
+        "A named lambda expression with an expression body can be called",
+        "[language]"
+    )
+    {
+        test::checkSource(
+            {.source = R"ance(
+{
+    assert (\double(x: Size): Size => x * 2)(21) == 42;
+}
+)ance",
+
+             .expected_compilation = test::Compilation::SUCCESS}
+        );
+    }
+
+    TEST_CASE("The name of a named lambda is the name of its function", "[language]")
+    {
+        test::checkSource(
+            {.source = R"ance(
+{
+    let f: Function := \identity(x: Size): Size => x;
+    assert f(1, 2) == 1;
+}
+)ance",
+
+             .expected_compilation = test::Compilation::FAILURE,
+             .expected_output      = {test::error(
+                 cet::diagnostics::WrongArgumentCount,
+                 4,
+                 12,
+                 test::parameters(std::string {"'identity'"}, size_t {1}, size_t {2})
+             )}}
+        );
+    }
+
+    TEST_CASE("Multiple lambdas can have the same name", "[language]")
+    {
+        test::checkSource(
+            {.source = R"ance(
+{
+    let a: Function := \f(): Size => 1;
+    let b: Function := \f(): Size => 2;
+    assert a() == 1;
+    assert b() == 2;
+}
+)ance",
+
+             .expected_compilation = test::Compilation::SUCCESS}
+        );
+    }
+
+    TEST_CASE("A lambda can have the same name as a declared function", "[language]")
+    {
+        test::checkSource(
+            {.source = R"ance(
+{
+    include("declaration.nc", here);
+}
+)ance",
+
+             .additional_sources = {{
+                 .relative_path = "declaration.nc",
+                 .content       = R"ance(
+public f () : Size
+{
+    return 1;
+}
+
+public g () : Size
+{
+    let other: Function := \f(): Size => 2;
+    return other();
+}
+
+do
+{
+    assert f() == 1;
+    assert g() == 2;
+}
+)ance",
+             }},
+
+             .expected_compilation = test::Compilation::SUCCESS}
+        );
+    }
+
+    TEST_CASE("The name of a named lambda is not bound in any scope", "[language]")
+    {
+        test::checkSource(
+            {.source = R"ance(
+{
+    let f: Function := \identity(x: Size): Size => x;
+    assert identity(1) == 1;
+}
+)ance",
+
+             .expected_compilation = test::Compilation::FAILURE,
+             .expected_output      = {test::error(
+                 cet::diagnostics::UnresolvedName,
+                 4,
+                 12,
+                 test::parameters(
+                     core::Identifier::make("identity", core::Location::nowhere())
+                 )
+             )}}
         );
     }
 

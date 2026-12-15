@@ -36,6 +36,7 @@ namespace
     constexpr tree::Definition::Node     Call {"Call"};
     constexpr tree::Definition::Node     Subscript {"Subscript"};
     constexpr tree::Definition::Node     Lambda {"Lambda"};
+    constexpr tree::Definition::Node     ExpressionLambda {"ExpressionLambda"};
     constexpr tree::Definition::Node     Access {"Access"};
     constexpr tree::Definition::Node     UnitLiteral {"UnitLiteral"};
     constexpr tree::Definition::Node     SizeLiteral {"SizeLiteral"};
@@ -397,8 +398,14 @@ namespace
                     )
                     .node(
                         Lambda,
-                        "A lambda expression creates an anonymous function.",
+                        "A lambda expression creates a function, which can optionally "
+                        "be named.",
                         [](auto& node) {
+                            node.attribute(
+                                tree::Definition::AttributeType::IDENTIFIER,
+                                "name",
+                                tree::Definition::Multiplicity::ZERO_OR_ONE
+                            );
                             node.owned(
                                 Parameter,
                                 "parameters",
@@ -409,16 +416,30 @@ namespace
                                 "return_type",
                                 tree::Definition::Multiplicity::ZERO_OR_ONE
                             );
+                            node.owned(Statement, "body");
+                        }
+                    )
+                    .node(
+                        ExpressionLambda,
+                        "A lambda expression with an expression as its body, the "
+                        "result of which is returned.",
+                        [](auto& node) {
+                            node.attribute(
+                                tree::Definition::AttributeType::IDENTIFIER,
+                                "name",
+                                tree::Definition::Multiplicity::ZERO_OR_ONE
+                            );
+                            node.owned(
+                                Parameter,
+                                "parameters",
+                                tree::Definition::Multiplicity::ZERO_OR_MORE
+                            );
                             node.owned(
                                 Expression,
-                                "expression_body",
+                                "return_type",
                                 tree::Definition::Multiplicity::ZERO_OR_ONE
                             );
-                            node.owned(
-                                Statement,
-                                "statement_body",
-                                tree::Definition::Multiplicity::ZERO_OR_ONE
-                            );
+                            node.owned(Expression, "body");
                         }
                     )
                     .node(

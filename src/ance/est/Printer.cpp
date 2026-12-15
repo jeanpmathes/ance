@@ -290,33 +290,34 @@ struct ance::est::Printer::Implementation
             print("]");
         }
 
-        void doVisit(
-            FunctionConstructor const& function_constructor
-        ) override // todo: not sure whether I am actually a fan of this
+        void doVisit(Lambda const& lambda) override
         {
-            print("Function(Signature(#");
-            print(function_constructor.name);
-            print(", [");
+            print("\\");
+
+            if (lambda.name.hasValue()) print(*lambda.name);
+
+            print("[]");
+            print("(");
 
             for (size_t const index :
-                 std::views::iota(size_t {0}, function_constructor.parameters.size()))
+                 std::views::iota(size_t {0}, lambda.parameters.size()))
             {
                 if (index > 0) print(", ");
-                print("(");
-                visit(*function_constructor.parameters[index]->type);
-                print(", ");
-                print(function_constructor.parameters[index]->identifier);
-                print(")");
+                print(lambda.parameters[index]->identifier);
+                print(": ");
+                visit(*lambda.parameters[index]->type);
             }
 
-            print("]), ");
-            visit(*function_constructor.return_type);
-            print(
-                ", Capture()"
-            ); // todo: Capture could take a list of entries, each entry is name + type + (either value or reference)
-            print(", code ");
-            visit(*function_constructor.body);
             print(")");
+
+            if (lambda.return_type.hasValue())
+            {
+                print(" : ");
+                visit(**lambda.return_type);
+            }
+
+            print(" ");
+            print(*lambda.body);
         }
 
         void doVisit(Access const& access) override

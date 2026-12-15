@@ -237,6 +237,35 @@ struct ance::est::Expander::Implementation
             );
         }
 
+        [[nodiscard]] utility::Owned<Expression> createLambda(
+            utility::Optional<core::Identifier> const&                name,
+            utility::List<utility::Owned<ast::Parameter>> const&      ast_parameters,
+            utility::Optional<utility::Owned<ast::Expression>> const& ast_return_type,
+            utility::Owned<Statement>                                 body,
+            core::Location const&                                     location
+        )
+        {
+            utility::List<utility::Owned<Parameter>> parameters;
+            for (auto const& parameter : ast_parameters)
+            {
+                parameters.push_back(expand(*parameter));
+            }
+
+            utility::Optional<utility::Owned<Expression>> return_type;
+            if (ast_return_type.hasValue())
+            {
+                return_type = expand(**ast_return_type);
+            }
+
+            return utility::makeOwned<Lambda>(
+                name,
+                std::move(parameters),
+                std::move(return_type),
+                std::move(body),
+                location
+            );
+        }
+
         core::Identifier getAnonymousIdentifier(core::Location const& location)
         {
             std::string const id =
@@ -368,43 +397,24 @@ struct ance::est::Expander::Implementation
             ast::FunctionDeclaration const& function_declaration
         ) override
         {
-            utility::List<utility::Owned<Parameter>> parameters;
-            for (auto const& parameter : function_declaration.parameters)
-            {
-                parameters.push_back(expand(*parameter));
-            }
-
-            utility::Owned<Expression> return_type =
-                function_declaration.return_type.hasValue()
-                    ? expand(**function_declaration.return_type)
-                    : utility::makeOwned<Access>(
-                          core::Identifier::make(
-                              core::UNIT_TYPE_NAME,
-                              core::Location::core()
-                          ),
-                          function_declaration.location
-                      );
-
-            SBuilder body_builder(*this);
-            body_builder.pushExpansion(*function_declaration.body);
-            utility::Owned<Statement> body = wrap(body_builder.take());
-
             // todo: as soon as we have custom types, we would need this access here to be in the global scope, e.g. a global:: prefix
             // todo: or as long as that is not done, just a new type of expression that contains an enum of important types
-            // todo: and the same for the Unit type above - remove that constants file to find all places
+            // todo: remove that constants file to find all places
             utility::Owned<Expression> function_type = utility::makeOwned<Access>(
                 core::Identifier::make(core::FUNCTION_TYPE_NAME, core::Location::core()),
                 function_declaration.location
             );
 
-            utility::Owned<Expression> function_value =
-                utility::makeOwned<FunctionConstructor>(
-                    function_declaration.identifier,
-                    std::move(parameters),
-                    std::move(return_type),
-                    std::move(body),
-                    function_declaration.location
-                );
+            SBuilder body_builder(*this);
+            body_builder.pushExpansion(*function_declaration.body);
+
+            utility::Owned<Expression> function_value = createLambda(
+                function_declaration.identifier,
+                function_declaration.parameters,
+                function_declaration.return_type,
+                wrap(body_builder.take()),
+                function_declaration.location
+            );
 
             return utility::makeOwned<NameDeclaration>(
                 function_declaration.access_modifier,
@@ -757,53 +767,35 @@ struct ance::est::Expander::Implementation
 
         utility::Owned<Expression> doVisit(ast::Lambda const& lambda) override
         {
-            utility::List<utility::Owned<Parameter>> parameters;
-            for (auto const& parameter : lambda.parameters)
-            {
-                parameters.push_back(expand(*parameter));
-            }
-
-            utility::Optional<utility::Owned<Expression>> return_type;
-            if (lambda.return_type.hasValue())
-            {
-                return_type = expand(**lambda.return_type);
-            }
-            else
-            {
-                // todo: as soon as we have custom types, we would need this access here to be in the global scope, e.g. a global:: prefix
-                // todo: or as long as that is not done, just a new type of expression that contains an enum of important types
-                // todo: and the same for the Function type above in function declaration - remove that constants file to find all places
-                return_type = utility::makeOwned<Access>(
-                    core::Identifier::make(core::UNIT_TYPE_NAME, core::Location::core()),
-                    lambda.location
-                );
-            }
-
             SBuilder body_builder(*this);
+            body_builder.pushExpansion(*lambda.body);
 
-            if (lambda.expression_body.hasValue())
-            {
-                utility::Owned<Expression> expression = expand(**lambda.expression_body);
-                body_builder.pushStatement(
-                    utility::makeOwned<Return>(std::move(expression), lambda.location)
-                );
-            }
-            else
-            {
-                body_builder.pushExpansion(**lambda.statement_body);
-            }
-
-            utility::Owned<Statement> body = wrap(body_builder.take());
-
-            std::string const name =
-                std::format("Lambda'{}", anonymous_function_counter_++);
-
-            return utility::makeOwned<FunctionConstructor>(
-                core::Identifier::make(name, lambda.location),
-                std::move(parameters),
-                std::move(return_type.value()),
-                std::move(body),
+            return createLambda(
+                lambda.name,
+                lambda.parameters,
+                lambda.return_type,
+                wrap(body_builder.take()),
                 lambda.location
+            );
+        }
+
+        utility::Owned<Expression> doVisit(
+            ast::ExpressionLambda const& expression_lambda
+        ) override
+        {
+            utility::Owned<Statement> body = wrap(toStatements(
+                utility::makeOwned<Return>(
+                    expand(*expression_lambda.body),
+                    expression_lambda.location
+                )
+            ));
+
+            return createLambda(
+                expression_lambda.name,
+                expression_lambda.parameters,
+                expression_lambda.return_type,
+                std::move(body),
+                expression_lambda.location
             );
         }
 
@@ -1114,7 +1106,6 @@ struct ance::est::Expander::Implementation
       private:
         core::Reporter& reporter_;
 
-        size_t anonymous_function_counter_ = 0;
         size_t anonymous_variable_counter_ = 0;
     };
 

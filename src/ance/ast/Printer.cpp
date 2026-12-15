@@ -301,9 +301,14 @@ struct ance::ast::Printer::Implementation
             print("]");
         }
 
-        void doVisit(Lambda const& lambda) override
+        template<typename LambdaNode>
+        void printLambdaHead(LambdaNode const& lambda)
         {
-            print("\\[](");
+            print("\\");
+
+            if (lambda.name.hasValue()) print(*lambda.name);
+
+            print("[](");
 
             for (size_t const index :
                  std::views::iota(size_t {0}, lambda.parameters.size()))
@@ -321,16 +326,19 @@ struct ance::ast::Printer::Implementation
                 print(" : ");
                 visit(**lambda.return_type);
             }
+        }
 
-            if (lambda.expression_body.hasValue())
-            {
-                print(" => ");
-                visit(**lambda.expression_body);
-            }
-            else if (lambda.statement_body.hasValue())
-            {
-                print(**lambda.statement_body);
-            }
+        void doVisit(Lambda const& lambda) override
+        {
+            printLambdaHead(lambda);
+            print(*lambda.body);
+        }
+
+        void doVisit(ExpressionLambda const& expression_lambda) override
+        {
+            printLambdaHead(expression_lambda);
+            print(" => ");
+            visit(*expression_lambda.body);
         }
 
         void doVisit(Intrinsic const& intrinsic_expression) override

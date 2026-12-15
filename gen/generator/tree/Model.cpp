@@ -156,13 +156,37 @@ namespace
             }
         }
 
-        return {
-            .name     = definition.name,
-            .type     = std::string(iterator->type),
-            .raw_type = std::string(iterator->type),
-            .kind     = tree::MemberKind::ATTRIBUTE,
-            .transfer = iterator->transfer
-        };
+        std::string const raw_type(iterator->type);
+
+        switch (definition.multiplicity)
+        {
+            case tree::Definition::Multiplicity::ONE:
+                return {
+                    .name     = definition.name,
+                    .type     = raw_type,
+                    .raw_type = raw_type,
+                    .kind     = tree::MemberKind::ATTRIBUTE,
+                    .transfer = iterator->transfer
+                };
+
+            case tree::Definition::Multiplicity::ZERO_OR_ONE:
+                model.project_includes.insert("ance/utility/Containers.h");
+                return {
+                    .name         = definition.name,
+                    .type         = "utility::Optional<" + raw_type + ">",
+                    .raw_type     = raw_type,
+                    .kind         = tree::MemberKind::ATTRIBUTE,
+                    .transfer     = tree::Transfer::MOVE,
+                    .multiplicity = definition.multiplicity
+                };
+
+            case tree::Definition::Multiplicity::ZERO_OR_MORE:
+                throw std::invalid_argument(
+                    "Attribute '" + definition.name + "' cannot have multiple values"
+                );
+        }
+
+        throw std::invalid_argument("Unknown multiplicity");
     }
 
     tree::Member convertOwnedMember(

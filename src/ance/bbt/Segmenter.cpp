@@ -17,6 +17,7 @@
 #include "Value.h"
 #include "ance/ast/Node.h"
 #include "ance/bbt/Node.h"
+#include "ance/core/Constants.h"
 #include "ance/est/Expander.h"
 #include "ance/est/Node.h"
 
@@ -427,9 +428,10 @@ struct ance::bbt::Segmenter::Implementation
       public:
         using Visitor::visit;
 
-        RET(core::Reporter& reporter, TypeContext& type_context)
+        RET(core::Reporter& reporter, TypeContext& type_context, size_t& lambda_counter)
             : reporter_(reporter),
-              type_context_(type_context)
+              type_context_(type_context),
+              lambda_counter_(lambda_counter)
         {}
         ~RET() override = default;
 
@@ -506,6 +508,38 @@ struct ance::bbt::Segmenter::Implementation
                 std::string temporary_id = std::format("{}'{}", id, counter++);
 
                 return addStatement<Temporary>(std::move(temporary_id), location);
+            }
+
+            void addAccess(
+                core::Identifier const& identifier,
+                Temporary const&        target,
+                core::Location const&   location
+            )
+            {
+                auto& scope_tmp = addTemporary("Access_Scope", location);
+                addStatement<CurrentScope>(scope_tmp, location);
+
+                auto& identifier_tmp = addTemporary("Access_Identifier", location);
+                addStatement<Constant>(
+                    Identifier::make(identifier, ret_.type_context_),
+                    identifier_tmp,
+                    location
+                );
+
+                auto& resolved_tmp = addTemporary("Access_Resolved", location);
+                {
+                    utility::List<std::reference_wrapper<Temporary const>> args;
+                    args.emplace_back(scope_tmp);
+                    args.emplace_back(identifier_tmp);
+                    addStatement<Intrinsic>(
+                        core::Intrinsic::RESOLVE,
+                        std::move(args),
+                        resolved_tmp,
+                        location
+                    );
+                }
+
+                addStatement<Access>(resolved_tmp, target, location);
             }
 
             void addSegmented(est::Statement const& statement)
@@ -1445,31 +1479,7 @@ struct ance::bbt::Segmenter::Implementation
         {
             Builder builder(*this);
 
-            auto& scope_tmp = builder.addTemporary("Access_Scope", access.location);
-            builder.addStatement<CurrentScope>(scope_tmp, access.location);
-
-            auto& identifier_tmp =
-                builder.addTemporary("Access_Identifier", access.location);
-            builder.addStatement<Constant>(
-                Identifier::make(access.identifier, type_context_),
-                identifier_tmp,
-                access.location
-            );
-
-            auto& resolved_tmp = builder.addTemporary("Access_Resolved", access.location);
-            {
-                utility::List<std::reference_wrapper<Temporary const>> args;
-                args.emplace_back(scope_tmp);
-                args.emplace_back(identifier_tmp);
-                builder.addStatement<Intrinsic>(
-                    core::Intrinsic::RESOLVE,
-                    std::move(args),
-                    resolved_tmp,
-                    access.location
-                );
-            }
-
-            builder.addStatement<Access>(resolved_tmp, destination(), access.location);
+            builder.addAccess(access.identifier, destination(), access.location);
 
             return builder.take();
         }
@@ -1525,15 +1535,15 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        Result doVisit(est::FunctionConstructor const& function_constructor) override
+        Result doVisit(est::Lambda const& lambda) override
         {
             Builder builder(*this);
 
             utility::List<utility::Owned<Parameter>> parameters;
-            for (auto const& parameter : function_constructor.parameters)
+            for (auto const& parameter : lambda.parameters)
             {
                 auto& parameter_type_tmp = builder.addTemporary(
-                    "FunctionConstructor_ParameterType",
+                    "Lambda_ParameterType",
                     parameter->type->location
                 );
                 builder.addSegmented(*parameter->type, parameter_type_tmp);
@@ -1546,22 +1556,43 @@ struct ance::bbt::Segmenter::Implementation
                 );
             }
 
-            auto& return_type_tmp = builder.addTemporary(
-                "FunctionConstructor_ReturnType",
-                function_constructor.return_type->location
-            );
-            builder.addSegmented(*function_constructor.return_type, return_type_tmp);
+            core::Location const return_type_location =
+                lambda.return_type.hasValue() ? (*lambda.return_type)->location
+                                              : lambda.location;
 
-            utility::Owned<Flow> flow =
-                apply(*function_constructor.body, true, "Function");
+            auto& return_type_tmp =
+                builder.addTemporary("Lambda_ReturnType", return_type_location);
+            if (lambda.return_type.hasValue())
+            {
+                builder.addSegmented(**lambda.return_type, return_type_tmp);
+            }
+            else
+            {
+                // todo: as soon as we have custom types, we would need this access here to be in the global scope, e.g. a global:: prefix
+                // todo: or as long as that is not done, just a new type of expression that contains an enum of important types
+                builder.addAccess(
+                    core::Identifier::make(core::UNIT_TYPE_NAME, core::Location::core()),
+                    return_type_tmp,
+                    lambda.location
+                );
+            }
+
+            core::Identifier const name =
+                lambda.name.hasValue() ? *lambda.name
+                                       : core::Identifier::make(
+                                             std::format("Lambda'{}", lambda_counter_++),
+                                             lambda.location
+                                         );
+
+            utility::Owned<Flow> flow = apply(*lambda.body, true, "Function");
 
             builder.addStatement<FunctionConstructor>(
-                function_constructor.name,
+                name,
                 std::move(parameters),
                 return_type_tmp,
                 std::move(flow),
                 destination(),
-                function_constructor.location
+                lambda.location
             );
 
             return builder.take();
@@ -1986,6 +2017,7 @@ struct ance::bbt::Segmenter::Implementation
 
         core::Reporter& reporter_;
         TypeContext&    type_context_;
+        size_t&         lambda_counter_;
 
         std::map<std::string, size_t> flow_name_counters_;
     };
@@ -2025,7 +2057,8 @@ struct ance::bbt::Segmenter::Implementation
             return std::nullopt;
         }
 
-        utility::Owned<RET> ret = utility::makeOwned<RET>(reporter_, type_context_);
+        utility::Owned<RET> ret =
+            utility::makeOwned<RET>(reporter_, type_context_, lambda_counter_);
 
         utility::Owned<Flow> flow = ret->apply(**expanded, false, "Ordered");
 
@@ -2069,7 +2102,8 @@ struct ance::bbt::Segmenter::Implementation
             return std::nullopt;
         }
 
-        utility::Owned<RET> ret = utility::makeOwned<RET>(reporter_, type_context_);
+        utility::Owned<RET> ret =
+            utility::makeOwned<RET>(reporter_, type_context_, lambda_counter_);
 
         utility::Owned<Flows> flows = ret->apply(**expanded);
 
@@ -2114,7 +2148,8 @@ struct ance::bbt::Segmenter::Implementation
             return std::nullopt;
         }
 
-        utility::Owned<RET> ret = utility::makeOwned<RET>(reporter_, type_context_);
+        utility::Owned<RET> ret =
+            utility::makeOwned<RET>(reporter_, type_context_, lambda_counter_);
 
         utility::Owned<Flow> flow = ret->apply(**expanded);
 
@@ -2145,6 +2180,8 @@ struct ance::bbt::Segmenter::Implementation
     est::Expander        expander_;
     core::Context&       context_;
     TypeContext&         type_context_;
+
+    size_t lambda_counter_ = 0;
 };
 
 ance::bbt::Segmenter::Segmenter(
