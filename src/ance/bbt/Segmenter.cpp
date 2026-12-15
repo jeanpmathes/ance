@@ -812,6 +812,16 @@ struct ance::bbt::Segmenter::Implementation
         }
 
         std::pair<std::reference_wrapper<SimpleBB>, std::reference_wrapper<SimpleBB>>
+        segment(utility::Optional<utility::Owned<est::Statement>> const& statement)
+        {
+            if (statement.hasValue()) return segment(**statement);
+
+            Result result = createEmptyResult();
+            storeBlocks(std::move(result.blocks));
+            return {result.entry, result.exit};
+        }
+
+        std::pair<std::reference_wrapper<SimpleBB>, std::reference_wrapper<SimpleBB>>
         segment(est::Expression const& expression, Temporary const& destination)
         {
             Temporary const* const previous_destination = current_destination_;
@@ -1066,8 +1076,8 @@ struct ance::bbt::Segmenter::Implementation
                 builder.addTemporary("If_Condition", if_statement.condition->location);
             builder.addSegmented(*if_statement.condition, condition_tmp);
 
-            auto [true_entry, true_exit]   = segment(*if_statement.true_block);
-            auto [false_entry, false_exit] = segment(*if_statement.false_block);
+            auto [true_entry, true_exit]   = segment(*if_statement.true_part);
+            auto [false_entry, false_exit] = segment(if_statement.false_part);
 
             builder.addSpecialBlock<BranchBB>(
                 condition_tmp,

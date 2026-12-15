@@ -126,10 +126,14 @@ struct ance::est::Printer::Implementation
             print("if ");
             visit(*if_statement.condition);
             print(" then ");
-            print(*if_statement.true_block);
-            line();
-            print("else ");
-            print(*if_statement.false_block);
+            print(*if_statement.true_part);
+
+            if (if_statement.false_part.hasValue())
+            {
+                line();
+                print("else ");
+                print(**if_statement.false_part);
+            }
         }
 
         void doVisit(Loop const& loop) override

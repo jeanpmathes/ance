@@ -73,50 +73,9 @@ struct ance::est::Expander::Implementation
                 statements_.emplace_back(std::move(statement));
             }
 
-            void pushIndependentExpression(utility::Owned<Expression> expression)
-            {
-                statements_.emplace_back(
-                    utility::makeOwned<Independent>(
-                        std::move(expression),
-                        expression->location
-                    )
-                );
-            }
-
-            /// Creates an anonymous local name and returns its identifier.
-            /// When using this, remember to wrap the expansion in a block so the name is cleaned up after use.
-            core::Identifier pushAnonymousBind(
-                utility::Owned<Expression>                    type,
-                core::VariabilityModifier const               variability,
-                core::Assigner                                assigner,
-                utility::Optional<utility::Owned<Expression>> definition,
-                core::Location const&                         location
-            )
-            {
-                core::Identifier const identifier = ast_.getAnonymousIdentifier(location);
-
-                statements_.emplace_back(
-                    utility::makeOwned<Bind>(
-                        identifier,
-                        variability,
-                        std::move(type),
-                        assigner,
-                        std::move(definition),
-                        location
-                    )
-                );
-
-                return identifier;
-            }
-
             Statements&& take()
             {
                 return std::move(statements_);
-            }
-
-            void reset()
-            {
-                statements_.clear();
             }
 
           private:
@@ -343,10 +302,7 @@ struct ance::est::Expander::Implementation
 
         static utility::Owned<Statement> wrap(Statements&& statements)
         {
-            if (statements.empty())
-            {
-                return utility::makeOwned<Pass>(core::Location::project());
-            }
+            assert(!statements.empty());
 
             if (statements.size() == 1 && statements.front()->isCompound())
             {
@@ -587,16 +543,19 @@ struct ance::est::Expander::Implementation
 
             utility::Owned<Expression> condition = expand(*if_statement.condition);
 
-            Statements true_statements  = expand(*if_statement.true_part);
-            Statements false_statements = if_statement.false_part.hasValue()
-                                            ? expand(**if_statement.false_part)
-                                            : Statements();
+            utility::Owned<Statement> true_part = wrap(expand(*if_statement.true_part));
+
+            utility::Optional<utility::Owned<Statement>> false_part;
+            if (if_statement.false_part.hasValue())
+            {
+                false_part = wrap(expand(**if_statement.false_part));
+            }
 
             builder.pushStatement(
                 utility::makeOwned<If>(
                     std::move(condition),
-                    wrap(std::move(true_statements)),
-                    wrap(std::move(false_statements)),
+                    std::move(true_part),
+                    std::move(false_part),
                     if_statement.location
                 )
             );
@@ -671,7 +630,7 @@ struct ance::est::Expander::Implementation
                         while_statement.condition->location
                     ),
                     utility::makeOwned<Break>(while_statement.location),
-                    utility::makeOwned<Pass>(while_statement.location),
+                    std::nullopt,
                     while_statement.location
                 )
             );
@@ -755,7 +714,7 @@ struct ance::est::Expander::Implementation
                         core::Assigner::COPY_ASSIGNMENT,
                         *and_expression.right
                     ),
-                    utility::makeOwned<Pass>(and_expression.location),
+                    std::nullopt,
                     and_expression.location
                 )
             );
@@ -792,12 +751,16 @@ struct ance::est::Expander::Implementation
 
             builder.pushStatement(
                 utility::makeOwned<If>(
-                    builder.createAccessToResult(),
-                    utility::makeOwned<Pass>(or_expression.location),
+                    utility::makeOwned<UnaryOperation>(
+                        core::UnaryOperator::NOT,
+                        builder.createAccessToResult(),
+                        or_expression.location
+                    ),
                     builder.createExpansionAssignmentToResult(
                         core::Assigner::COPY_ASSIGNMENT,
                         *or_expression.right
                     ),
+                    std::nullopt,
                     or_expression.location
                 )
             );

@@ -193,8 +193,12 @@ namespace
                         "condition.",
                         [](auto& node) {
                             node.owned(Expression, "condition");
-                            node.owned(Statement, "true_block");
-                            node.owned(Statement, "false_block");
+                            node.owned(Statement, "true_part");
+                            node.owned(
+                                Statement,
+                                "false_part",
+                                tree::Definition::Multiplicity::ZERO_OR_ONE
+                            );
                         }
                     )
                     .node(
