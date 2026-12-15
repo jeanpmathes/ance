@@ -18,7 +18,6 @@ namespace
 
     constexpr tree::Definition::Category Statement {"Statement"};
     constexpr tree::Definition::Node     ErrorStatement {"ErrorStatement"};
-    constexpr tree::Definition::Node     Pass {"Pass"};
     constexpr tree::Definition::Node     Assert {"Assert"};
     constexpr tree::Definition::Node     Store {"Store"};
     constexpr tree::Definition::Node     Access {"Access"};
@@ -191,7 +190,6 @@ namespace
                     "Error statement, mostly as pass-through from the AST.",
                     [](auto&) {}
                 )
-                .node(Pass, "Pass statement, a no-op.", [](auto&) {})
                 .node(
                     Assert,
                     "Asserts that a condition is true. If not, execution is "

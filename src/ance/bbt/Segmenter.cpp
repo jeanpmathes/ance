@@ -998,15 +998,6 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        Result doVisit(est::Pass const& pass_statement) override
-        {
-            Builder builder(*this);
-
-            builder.addStatement<Pass>(pass_statement.location);
-
-            return builder.take();
-        }
-
         template<typename Node, typename BuildInner>
         Result segmentInOrderedScope(Node const& node, BuildInner build_inner)
         {

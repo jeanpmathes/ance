@@ -930,11 +930,6 @@ struct ance::cet::Runner::Implementation
             abort();
         }
 
-        void doVisit([[maybe_unused]] bbt::Pass const& pass_statement) override
-        {
-            // Intentionally left empty.
-        }
-
         void doVisit(bbt::Assert const& assert_statement) override
         {
             // todo: assert can be replaced with a function when compiletime exec is good enough

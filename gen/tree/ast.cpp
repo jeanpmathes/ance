@@ -28,7 +28,6 @@ namespace
     constexpr tree::Definition::Node     Match {"Match"};
     constexpr tree::Definition::Node     Erase {"Erase"};
     constexpr tree::Definition::Node     Assert {"Assert"};
-    constexpr tree::Definition::Node     Pass {"Pass"};
 
     constexpr tree::Definition::Category Expression {"Expression"};
     constexpr tree::Definition::Node     ErrorExpression {"ErrorExpression"};
@@ -336,8 +335,7 @@ namespace
                         Assert,
                         "Asserts that a condition is true. If not, execution is stopped.",
                         [](auto& node) { node.owned(Expression, "condition"); }
-                    )
-                    .node(Pass, "Pass statement, a no-op.", [](auto&) {});
+                    );
             }
         )
         .category(

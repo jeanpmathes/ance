@@ -78,11 +78,6 @@ struct ance::est::Printer::Implementation
             print("// error");
         }
 
-        void doVisit(Pass const&) override
-        {
-            print("pass;");
-        }
-
         void doVisit(Block const& block) override
         {
             if (block.statements.empty())

@@ -28,7 +28,6 @@ statement
     | 'match' expression 'with' '{' ( matchCase )* '}' # MatchStatement
     | 'erase' IDENTIFIER ';' # EraseStatement
     | 'assert' expression ';' # AssertStatement
-    | 'pass' ';' # PassStatement
     ;
 
 matchCase

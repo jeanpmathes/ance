@@ -679,11 +679,6 @@ struct ance::est::Expander::Implementation
             );
         }
 
-        Statements doVisit(ast::Pass const& pass) override
-        {
-            return toStatements(utility::makeOwned<Pass>(pass.location));
-        }
-
         utility::Owned<Expression> doVisit(
             ast::ErrorExpression const& error_expression
         ) override

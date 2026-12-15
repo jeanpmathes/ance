@@ -258,11 +258,6 @@ struct ance::ast::Printer::Implementation
             print(";");
         }
 
-        void doVisit(Pass const&) override
-        {
-            print("pass;");
-        }
-
         void doVisit(ErrorExpression const&) override
         {
             print("/* error */");

@@ -154,11 +154,6 @@ struct ance::bbt::Printer::Implementation
             print("// error");
         }
 
-        void doVisit(Pass const&) override
-        {
-            print("pass;");
-        }
-
         void doVisit(Assert const& assert) override
         {
             print("assert ");

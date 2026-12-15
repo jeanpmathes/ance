@@ -1288,16 +1288,6 @@ namespace ance::ast
             return statement;
         }
 
-        std::any visitPassStatement(
-            grammar::anceParser::PassStatementContext* context
-        ) override
-        {
-            trace("PassStatement", context);
-
-            Statement* statement = new Pass(location(context));
-            return statement;
-        }
-
         std::any visitExpression(grammar::anceParser::ExpressionContext* context) override
         {
             trace("Expression", context)
