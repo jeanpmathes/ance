@@ -15,7 +15,9 @@ declaration
 
 statement
     : '{' ( statement )* '}' # BlockStatement
-    | ( lambdaExpression | simpleExpression postfixOperator* ( binaryOperator operand )* ) ( assigner assigned=expression )? ';' # ExpressionOrAssignmentStatement
+    // Essentially, this is saying every expression that is not statement-like can be used here.
+    // We do not want to use statement-like expressions as statements because they clash with the actual statements.
+    | ( lambdaArrowExpression | simpleExpression postfixOperator* ( binaryOperator operand )* ) ( assigner assigned=expression )? ';' # ExpressionOrAssignmentStatement
     | ('let' | VARIABLE) IDENTIFIER ':' varType=expression ( assigner assigned=expression )? ';' # BindStatement // todo: type inference - maybe before doing real type inference just do expansion to typeof(expression) if no type is set
     | 'if' expression 'then' trueBlock=statement ( 'else' falseBlock=statement )? # IfStatement
     | 'loop' statement # LoopStatement
@@ -37,19 +39,23 @@ matchCase
 expression
     : operand ( binaryOperator operand )*
     | ifExpression
-    | lambdaExpression
+    | lambdaArrowExpression
     ;
 
 operand
-    : unaryOperator* ( blockLikeExpression | simpleExpression ) postfixOperator*
+    : unaryOperator* ( statementLikeExpression | simpleExpression ) postfixOperator*
     ;
 
 ifExpression
     : 'if' condition=expression 'then' trueBlock=expression 'else' falseBlock=expression
     ;
 
-lambdaExpression
-    : '\\' ( '[' ']' )? '(' ( parameter (',' parameter)* )? ')' ( ':' type=expression )? ( ( '=>' body=expression ) | ( '{' ( statement )* '}' ) )
+lambdaBlockExpression
+    : '\\' ( '[' ']' )? '(' ( parameter (',' parameter)* )? ')' ( ':' type=expression )? '{' ( statement )* '}'
+    ;
+
+lambdaArrowExpression
+    : '\\' ( '[' ']' )? '(' ( parameter (',' parameter)* )? ')' ( ':' type=expression )? '=>' body=expression
     ;
 
 postfixOperator
@@ -65,7 +71,7 @@ subscript
     : '[' expression ']'
     ;
 
-blockLikeExpression
+statementLikeExpression
     : 'match' condition=expression 'with' '{' ( matchExpressionCase ( ',' matchExpressionCase )* )? '}' # MatchExpression
     | '{' ( statement )* ( '=>' expression )? '}' # BlockExpression
     ;
@@ -79,6 +85,7 @@ simpleExpression
     | IDENTIFIER # AccessExpression
     | literal # LiteralExpression
     | 'here' # HereExpression
+    | lambdaBlockExpression # LambdaExpression
     ;
 
 orOperator

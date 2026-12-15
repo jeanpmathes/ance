@@ -298,6 +298,40 @@ namespace ance
     }
 
     TEST_CASE(
+        "A lambda expression with a statement body can be invoked inline without "
+        "parentheses",
+        "[language]"
+    )
+    {
+        test::checkSource(
+            {.source = R"ance(
+{
+    assert \(x: Size): Size { return x * 2; }(21) == 42;
+}
+)ance",
+
+             .expected_compilation = test::Compilation::SUCCESS}
+        );
+    }
+
+    TEST_CASE(
+        "A lambda expression with a statement body can be invoked inline as a statement",
+        "[language]"
+    )
+    {
+        test::checkSource(
+            {.source = R"ance(
+{
+    \() { log1str("OK"); }();
+}
+)ance",
+
+             .expected_compilation = test::Compilation::SUCCESS,
+             .expected_output      = {test::log("OK")}}
+        );
+    }
+
+    TEST_CASE(
         "Lambdas with a non-'Unit' return type require a return statement",
         "[language]"
     )

@@ -615,6 +615,17 @@ namespace ance::ast
             return utility::makeOwned<Parameter>(name, std::move(type), location);
         }
 
+        utility::List<utility::Owned<Parameter>> expectParameters(
+            std::vector<grammar::anceParser::ParameterContext*> const& contexts
+        )
+        {
+            utility::List<utility::Owned<Parameter>> parameters;
+            for (grammar::anceParser::ParameterContext* context : contexts)
+                parameters.push_back(expectParameter(context));
+
+            return parameters;
+        }
+
         core::UnaryOperator expectUnaryOperator(
             grammar::anceParser::UnaryOperatorContext* context
         )
@@ -1003,10 +1014,8 @@ namespace ance::ast
                 execution_modifier = core::ExecutionModifier::ANY_EXECUTION;
             }
 
-            utility::List<utility::Owned<Parameter>> parameters;
-            for (grammar::anceParser::ParameterContext* parameter_context :
-                 context->parameter())
-                parameters.push_back(expectParameter(parameter_context));
+            utility::List<utility::Owned<Parameter>> parameters =
+                expectParameters(context->parameter());
 
             utility::Optional<utility::Owned<Expression>> return_type;
             if (context->type != nullptr)
@@ -1047,23 +1056,7 @@ namespace ance::ast
         {
             trace("ExpressionOrAssignmentStatement", context);
 
-            utility::Owned<Expression> expression = [&] {
-                if (context->lambdaExpression() != nullptr)
-                    return expectExpression(context->lambdaExpression());
-
-                utility::List<utility::Owned<Expression>> operands;
-                operands.push_back(applyPostfixOperators(
-                    expectExpression(context->simpleExpression()),
-                    context->postfixOperator()
-                ));
-                for (grammar::anceParser::OperandContext* operand : context->operand())
-                    operands.push_back(expectExpression(operand));
-
-                return applyBinaryOperators(
-                    std::move(operands),
-                    context->binaryOperator()
-                );
-            }();
+            utility::Owned<Expression> expression = createStatementExpression(context);
 
             if (context->assigner() == nullptr)
             {
@@ -1312,8 +1305,8 @@ namespace ance::ast
 
             if (context->ifExpression() != nullptr) return visit(context->ifExpression());
 
-            if (context->lambdaExpression() != nullptr)
-                return visit(context->lambdaExpression());
+            if (context->lambdaArrowExpression() != nullptr)
+                return visit(context->lambdaArrowExpression());
 
             utility::List<utility::Owned<Expression>> operands;
             for (grammar::anceParser::OperandContext* operand : context->operand())
@@ -1330,8 +1323,8 @@ namespace ance::ast
             trace("Operand", context);
 
             utility::Owned<Expression> operand =
-                context->blockLikeExpression() != nullptr
-                    ? expectExpression(context->blockLikeExpression())
+                context->statementLikeExpression() != nullptr
+                    ? expectExpression(context->statementLikeExpression())
                     : expectExpression(context->simpleExpression());
 
             Expression* expression = utility::unwrap(applyUnaryOperators(
@@ -1347,10 +1340,19 @@ namespace ance::ast
         {
             trace("LambdaExpression", context);
 
-            utility::List<utility::Owned<Parameter>> parameters;
-            for (grammar::anceParser::ParameterContext* parameter_context :
-                 context->parameter())
-                parameters.push_back(expectParameter(parameter_context));
+            Expression* expression =
+                utility::unwrap(expectExpression(context->lambdaBlockExpression()));
+            return expression;
+        }
+
+        std::any visitLambdaBlockExpression(
+            grammar::anceParser::LambdaBlockExpressionContext* context
+        ) override
+        {
+            trace("LambdaBlockExpression", context);
+
+            utility::List<utility::Owned<Parameter>> parameters =
+                expectParameters(context->parameter());
 
             utility::Optional<utility::Owned<Expression>> return_type;
             if (context->type != nullptr)
@@ -1358,24 +1360,42 @@ namespace ance::ast
                 return_type = expectExpression(context->type);
             }
 
-            utility::Optional<utility::Owned<Expression>> expression_body;
-            utility::Optional<utility::Owned<Statement>>  statement_body;
-            if (context->body != nullptr)
-            {
-                expression_body = expectExpression(context->body);
-            }
-            else
-            {
-                statement_body = utility::wrap<Statement>(
-                    createBlockStatement(context->statement(), location(context))
-                );
-            }
+            utility::Optional<utility::Owned<Statement>> body = utility::wrap<Statement>(
+                createBlockStatement(context->statement(), location(context))
+            );
 
             Expression* expression = new Lambda(
                 std::move(parameters),
                 std::move(return_type),
-                std::move(expression_body),
-                std::move(statement_body),
+                std::nullopt,
+                std::move(body),
+                location(context)
+            );
+            return expression;
+        }
+
+        std::any visitLambdaArrowExpression(
+            grammar::anceParser::LambdaArrowExpressionContext* context
+        ) override
+        {
+            trace("LambdaArrowExpression", context);
+
+            utility::List<utility::Owned<Parameter>> parameters =
+                expectParameters(context->parameter());
+
+            utility::Optional<utility::Owned<Expression>> return_type;
+            if (context->type != nullptr)
+            {
+                return_type = expectExpression(context->type);
+            }
+
+            utility::Optional body = expectExpression(context->body);
+
+            Expression* expression = new Lambda(
+                std::move(parameters),
+                std::move(return_type),
+                std::move(body),
+                std::nullopt,
                 location(context)
             );
             return expression;
@@ -1929,6 +1949,24 @@ namespace ance::ast
             }
 
             return new Block(std::move(statements), source_location);
+        }
+
+        utility::Owned<Expression> createStatementExpression(
+            grammar::anceParser::ExpressionOrAssignmentStatementContext* context
+        )
+        {
+            if (context->lambdaArrowExpression() != nullptr)
+                return expectExpression(context->lambdaArrowExpression());
+
+            utility::List<utility::Owned<Expression>> operands;
+            operands.push_back(applyPostfixOperators(
+                expectExpression(context->simpleExpression()),
+                context->postfixOperator()
+            ));
+            for (grammar::anceParser::OperandContext* operand : context->operand())
+                operands.push_back(expectExpression(operand));
+
+            return applyBinaryOperators(std::move(operands), context->binaryOperator());
         }
 
       private:
