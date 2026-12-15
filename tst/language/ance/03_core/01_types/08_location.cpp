@@ -11,53 +11,43 @@ namespace ance
     TEST_CASE("'here' expressions have type 'Location'", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source               = R"ance(
+            {.source               = R"ance(
 {
     assert typeof(here) == Location;
 }
 )ance",
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
     TEST_CASE("'nowhere' has type 'Location'", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source               = R"ance(
+            {.source               = R"ance(
 {
     let location: Location := nowhere;
 }
 )ance",
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
     TEST_CASE("Two 'nowhere' values are equal", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source               = R"ance(
+            {.source               = R"ance(
 {
     assert nowhere == nowhere;
 }
 )ance",
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
     TEST_CASE("Two default-created 'Location' values are equal", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source               = R"ance(
+            {.source               = R"ance(
 {
     var first: Location;
     var second: Location;
@@ -65,24 +55,19 @@ namespace ance
     assert first == second;
 }
 )ance",
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
     TEST_CASE("Two separate 'here' expressions are unequal", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source               = R"ance(
+            {.source               = R"ance(
 {
     assert here /= here;
 }
 )ance",
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 }

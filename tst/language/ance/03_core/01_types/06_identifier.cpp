@@ -12,35 +12,30 @@ namespace ance
     TEST_CASE("'Identifier' is available as a core type", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source               = R"ance(
+            {.source               = R"ance(
 {
     let identifier_type: Type := Identifier;
 }
 )ance",
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
     TEST_CASE("'Identifier' has no default value", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source               = R"ance(
+            {.source               = R"ance(
 {
     var value: Identifier;
 }
 )ance",
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::NoDefaultValue,
-                          .parameters = test::parameters(std::string {"'Identifier'"}),
-                          .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 16)}
-                }
+                .expected_output      = {test::error(
+                 cet::diagnostics::NoDefaultValue,
+                 3,
+                 16,
+                 test::parameters(std::string {"'Identifier'"})
+             )}
             }
         );
     }

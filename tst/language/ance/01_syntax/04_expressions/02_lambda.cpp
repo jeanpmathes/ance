@@ -28,16 +28,13 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     assert (\(x: Size): Size => x * 2)(21) == 42;
 }
 )ance",
 
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
@@ -47,33 +44,27 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let f: Function := \(x: Size): Size { return x * 2; };
     assert f(21) == 42;
 }
 )ance",
 
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
     TEST_CASE("An empty lambda expression is valid", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     assert typeof(\() {}) == Function;
 }
 )ance",
 
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
@@ -84,17 +75,14 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let f: Function := \(x: Size) { assert x == 5; };
     let result: Unit := f(5);
 }
 )ance",
 
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
@@ -104,8 +92,7 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let value: Size := 5;
     let f: Function := \(x: Size) { assert value == 5; };
@@ -114,15 +101,14 @@ namespace ance
 )ance",
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::UnresolvedName,
-                          .parameters = test::parameters(
-                         core::Identifier::make("value", core::Location::nowhere())
-                     ),
-                          .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 4, 44)}
-                }
+                .expected_output      = {test::error(
+                 cet::diagnostics::UnresolvedName,
+                 4,
+                 44,
+                 test::parameters(
+                     core::Identifier::make("value", core::Location::nowhere())
+                 )
+             )}
             }
         );
     }
@@ -133,8 +119,7 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let f: Function := \(x: Size): Size => x;
     assert f(1, 2) == 1;
@@ -142,17 +127,12 @@ namespace ance
 )ance",
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::WrongArgumentCount,
-                          .parameters = test::parameters(
-                         std::string {"'Lambda'0'"},
-                         size_t {1},
-                         size_t {2}
-                     ),
-                          .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 4, 12)}
-                }
+                .expected_output      = {test::error(
+                 cet::diagnostics::WrongArgumentCount,
+                 4,
+                 12,
+                 test::parameters(std::string {"'Lambda'0'"}, size_t {1}, size_t {2})
+             )}
             }
         );
     }
@@ -163,8 +143,7 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let f: Function := \(x: Size): Size => x;
     assert f(true) == 1;
@@ -172,14 +151,12 @@ namespace ance
 )ance",
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::UnexpectedType,
-                          .parameters =
-                              test::parameters(std::string {"'Bool'"}, std::string {"'Size'"}),
-                          .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 4, 14)}
-                }
+                .expected_output      = {test::error(
+                 cet::diagnostics::UnexpectedType,
+                 4,
+                 14,
+                 test::parameters(std::string {"'Bool'"}, std::string {"'Size'"})
+             )}
             }
         );
     }
@@ -190,8 +167,7 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let f: Function := \(x: 5): Size => x;
     assert f(1) == 1;
@@ -199,14 +175,12 @@ namespace ance
 )ance",
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::UnexpectedType,
-                          .parameters =
-                              test::parameters(std::string {"'Size'"}, std::string {"'Type'"}),
-                          .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 29)}
-                }
+                .expected_output      = {test::error(
+                 cet::diagnostics::UnexpectedType,
+                 3,
+                 29,
+                 test::parameters(std::string {"'Size'"}, std::string {"'Type'"})
+             )}
             }
         );
     }
@@ -214,8 +188,7 @@ namespace ance
     TEST_CASE("A lambda's return type expression must evaluate to a type", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let f: Function := \(x: Size): true => x;
     assert f(1) == 1;
@@ -223,14 +196,12 @@ namespace ance
 )ance",
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::UnexpectedType,
-                          .parameters =
-                              test::parameters(std::string {"'Bool'"}, std::string {"'Type'"}),
-                          .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 36)}
-                }
+                .expected_output      = {test::error(
+                 cet::diagnostics::UnexpectedType,
+                 3,
+                 36,
+                 test::parameters(std::string {"'Bool'"}, std::string {"'Type'"})
+             )}
             }
         );
     }
@@ -238,8 +209,7 @@ namespace ance
     TEST_CASE("A lambda parameter cannot be assigned to", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let f: Function := \(x: Size): Size { x := 1; return x; };
     assert f(5) == 1;
@@ -248,12 +218,8 @@ namespace ance
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::StoreToNonVariable,
-                          .parameters = test::parameters(),
-                          .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 43)}
-                }
+                 test::error(cet::diagnostics::StoreToNonVariable, 3, 43)
+             }
             }
         );
     }
@@ -264,8 +230,7 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     loop
     {
@@ -276,13 +241,7 @@ namespace ance
 )ance",
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = bbt::diagnostics::BreakOutsideLoop,
-                          .parameters = test::parameters(),
-                          .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 5, 41)}
-                }
+                .expected_output      = {test::error(bbt::diagnostics::BreakOutsideLoop, 5, 41)}
             }
         );
     }
@@ -294,8 +253,7 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let f: Function := \(x: Size, x: Size): Size => x;
     assert f(1, 2) == 2;
@@ -329,16 +287,13 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     assert (\(x: Size): Size { return x * 2; })(21) == 42;
 }
 )ance",
 
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
@@ -348,8 +303,7 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let f: Function := \() : Size { let value: Size := 42; };
 }
@@ -357,12 +311,8 @@ namespace ance
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::MissingReturnValue,
-                          .parameters = test::parameters(),
-                          .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 24)}
-                }
+                 test::error(cet::diagnostics::MissingReturnValue, 3, 24)
+             }
             }
         );
     }

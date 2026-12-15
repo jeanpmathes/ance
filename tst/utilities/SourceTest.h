@@ -4,7 +4,6 @@
 #include <any>
 #include <filesystem>
 #include <functional>
-#include <initializer_list>
 #include <iosfwd>
 #include <optional>
 #include <string>
@@ -131,6 +130,34 @@ namespace ance::test
         ) const;
     };
 
+    [[nodiscard]] ExpectedOutput log(std::string message);
+
+    /// An expected error at a line and column of MAIN_SOURCE_FILE.
+    [[nodiscard]] ExpectedOutput error(
+        core::DiagnosticDefinition               diagnostic,
+        size_t                                   line,
+        size_t                                   column,
+        std::vector<ExpectedDiagnosticParameter> parameters = {}
+    );
+    [[nodiscard]] ExpectedOutput error(
+        core::DiagnosticDefinition               diagnostic,
+        SourceLocation                           location,
+        std::vector<ExpectedDiagnosticParameter> parameters = {}
+    );
+
+    /// An expected warning at a line and column of MAIN_SOURCE_FILE.
+    [[nodiscard]] ExpectedOutput warning(
+        core::DiagnosticDefinition               diagnostic,
+        size_t                                   line,
+        size_t                                   column,
+        std::vector<ExpectedDiagnosticParameter> parameters = {}
+    );
+    [[nodiscard]] ExpectedOutput warning(
+        core::DiagnosticDefinition               diagnostic,
+        SourceLocation                           location,
+        std::vector<ExpectedDiagnosticParameter> parameters = {}
+    );
+
     std::ostream& operator<<(std::ostream& out, ExpectedOutput const& output);
     std::ostream& operator<<(
         std::ostream&                       out,
@@ -138,46 +165,18 @@ namespace ance::test
     );
     std::ostream& operator<<(std::ostream& out, SourceLocation const& location);
 
-    /// Compile source code and check whether the compilation result and compiler output match the expected values.
-    /// \param source The only source code; will be considered as a top-level source file.
-    /// \param expected_compilation The expected compilation result.
-    /// \param expected_output The expected compiler output.
-    void checkSource(
-        std::string_view                      source,
-        Compilation                           expected_compilation,
-        std::initializer_list<ExpectedOutput> expected_output
-    );
-
-    /// Compile source code and check whether the compilation result and compiler output match the expected values.
-    /// \param source The entry source code. It will be considered as a top-level source file.
-    /// \param additional_sources Will be made available as additional files during compilation. The entry source code needs to include them first.
-    /// \param expected_compilation The expected compilation result.
-    /// \param expected_output The expected compiler output.
-    void checkSources(
-        std::string_view                      source,
-        std::initializer_list<Source>         additional_sources,
-        Compilation                           expected_compilation,
-        std::initializer_list<ExpectedOutput> expected_output
-    );
-
     struct SourceTest
     {
-        std::string_view                      source;
-        Compilation                           expected_compilation;
-        std::initializer_list<ExpectedOutput> expected_output;
+        /// The entry source code, compiled as the top-level source file MAIN_SOURCE_FILE.
+        std::string_view source;
+        /// Further files in the project, available for example to include.
+        std::vector<Source>         additional_sources = {};
+        Compilation                 expected_compilation;
+        std::vector<ExpectedOutput> expected_output = {};
     };
 
+    /// Compile the test's sources and check the compilation result and the compiler output.
     void checkSource(SourceTest const& test);
-
-    struct SourcesTest
-    {
-        std::string_view                      source;
-        std::initializer_list<Source>         additional_sources;
-        Compilation                           expected_compilation;
-        std::initializer_list<ExpectedOutput> expected_output;
-    };
-
-    void checkSources(SourcesTest const& test);
 }
 
 #endif

@@ -16,8 +16,7 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     assert true;
 
@@ -26,12 +25,7 @@ namespace ance
 )ance",
 
                 .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"OK"}),
-                          .location   = {}}
-                }
+                .expected_output      = {test::log("OK")}
             }
         );
     }
@@ -42,8 +36,7 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     assert false;
 
@@ -52,13 +45,7 @@ namespace ance
 )ance",
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::AssertionFailed,
-                          .parameters = test::parameters(),
-                          .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 12)}
-                }
+                .expected_output      = {test::error(cet::diagnostics::AssertionFailed, 3, 12)}
             }
         );
     }

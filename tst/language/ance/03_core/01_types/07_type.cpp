@@ -10,8 +10,7 @@ namespace ance
     TEST_CASE("Core types are values of type 'Type'", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source               = R"ance(
+            {.source               = R"ance(
 {
     let unit: Type := Unit;
     let boolean: Type := Bool;
@@ -26,41 +25,33 @@ namespace ance
     let function: Type := Function;
 }
 )ance",
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
     TEST_CASE("'Type' is a value of type 'Type'", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source               = R"ance(
+            {.source               = R"ance(
 {
     let type: Type := Type;
     assert typeof(typeof(())) == Type;
 }
 )ance",
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
     TEST_CASE("Type equality compares represented types", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source               = R"ance(
+            {.source               = R"ance(
 {
     assert Unit == Unit;
     assert Unit /= Bool;
 }
 )ance",
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 }

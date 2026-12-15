@@ -1,7 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "ance/bbt/Diagnostics.h"
-#include "ance/cet/Diagnostics.h"
 
 #include "SourceTest.h"
 
@@ -23,8 +22,7 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     loop break;
 
@@ -47,20 +45,7 @@ namespace ance
 )ance",
 
                 .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"A"}),
-                          .location   = {}},
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"B"}),
-                          .location   = {}},
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"C"}),
-                          .location   = {}}
-                }
+                .expected_output      = {test::log("A"), test::log("B"), test::log("C")}
             }
         );
     }
@@ -68,24 +53,14 @@ namespace ance
     TEST_CASE("A 'break' not contained within a loop is invalid", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     break;
 }
 )ance",
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = bbt::diagnostics::BreakOutsideLoop,
-                          .parameters = test::parameters(),
-                          .location   = test::SourceLocation {
-                                .relative_path = test::MAIN_SOURCE_FILE,
-                                .line          = 3,
-                                .column        = 5
-                     }}
-                }
+                .expected_output      = {test::error(bbt::diagnostics::BreakOutsideLoop, 3, 5)}
             }
         );
     }
@@ -93,8 +68,7 @@ namespace ance
     TEST_CASE("A 'continue' not contained within a loop is invalid", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     continue;
 }
@@ -102,24 +76,16 @@ namespace ance
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = bbt::diagnostics::ContinueOutsideLoop,
-                          .parameters = test::parameters(),
-                          .location   = test::SourceLocation {
-                                .relative_path = test::MAIN_SOURCE_FILE,
-                                .line          = 3,
-                                .column        = 5
-                     }}
-                }
+                 test::error(bbt::diagnostics::ContinueOutsideLoop, 3, 5)
+             }
             }
         );
     }
 
     TEST_CASE("Code after an endless loop is unreachable", "[language]")
     {
-        test::checkSources(
-            test::SourcesTest {
-                .source = R"ance(
+        test::checkSource(
+            {.source = R"ance(
 {
     include("endless_loop.nc", here);
 }
@@ -138,13 +104,10 @@ public endless ()
                 }},
 
                 .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::WARNING,
-                          .diagnostic = bbt::diagnostics::UnreachableCode,
-                          .parameters = test::parameters(),
-                          .location =
-                              test::SourceLocation::inPosition("endless_loop.nc", 6, 5)}
-                }
+                .expected_output      = {test::warning(
+                 bbt::diagnostics::UnreachableCode,
+                 test::SourceLocation::inPosition("endless_loop.nc", 6, 5)
+             )}
             }
         );
     }

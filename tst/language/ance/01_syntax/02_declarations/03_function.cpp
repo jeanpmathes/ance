@@ -13,9 +13,8 @@ namespace ance
 
     TEST_CASE("A function declaration binds a callable value to a name", "[language]")
     {
-        test::checkSources(
-            test::SourcesTest {
-                .source = R"ance(
+        test::checkSource(
+            {.source = R"ance(
 {
     include("declaration.nc", here);
 
@@ -33,9 +32,7 @@ public compute () : Size
 )ance",
                 }},
 
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
@@ -44,9 +41,8 @@ public compute () : Size
         "[language]"
     )
     {
-        test::checkSources(
-            test::SourcesTest {
-                .source = R"ance(
+        test::checkSource(
+            {.source = R"ance(
 {
     include("declaration.nc", here);
 
@@ -64,9 +60,7 @@ public add (a: Size, b: Size) : Size
 )ance",
                 }},
 
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
@@ -76,9 +70,8 @@ public add (a: Size, b: Size) : Size
         "[language]"
     )
     {
-        test::checkSources(
-            test::SourcesTest {
-                .source = R"ance(
+        test::checkSource(
+            {.source = R"ance(
 {
     include("declaration.nc", here);
 }
@@ -100,14 +93,13 @@ public compute () : Size
                 }},
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::NameAlreadyDefined,
-                          .parameters = test::parameters(
-                         core::Identifier::make("compute", core::Location::nowhere())
-                     ),
-                          .location = test::SourceLocation::inPosition("declaration.nc", 7, 1)}
-                }
+                .expected_output      = {test::error(
+                 cet::diagnostics::NameAlreadyDefined,
+                 test::SourceLocation::inPosition("declaration.nc", 7, 1),
+                 test::parameters(
+                     core::Identifier::make("compute", core::Location::nowhere())
+                 )
+             )}
             }
         );
     }
@@ -117,9 +109,8 @@ public compute () : Size
         "[language]"
     )
     {
-        test::checkSources(
-            test::SourcesTest {
-                .source = R"ance(
+        test::checkSource(
+            {.source = R"ance(
 {
     include("declaration.nc", here);
 
@@ -138,9 +129,7 @@ public compute () : Size
 )ance",
                 }},
 
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
@@ -149,9 +138,8 @@ public compute () : Size
         "[language]"
     )
     {
-        test::checkSources(
-            test::SourcesTest {
-                .source = R"ance(
+        test::checkSource(
+            {.source = R"ance(
 {
     include("declaration.nc", here);
 
@@ -174,9 +162,7 @@ public half (x: Size) : Size
 )ance",
                 }},
 
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
@@ -186,9 +172,8 @@ public half (x: Size) : Size
         "[language]"
     )
     {
-        test::checkSources(
-            test::SourcesTest {
-                .source = R"ance(
+        test::checkSource(
+            {.source = R"ance(
 {
     include("declaration.nc", here);
 
@@ -232,9 +217,8 @@ public f (x: Size, x: Size) : Size
         "[language]"
     )
     {
-        test::checkSources(
-            test::SourcesTest {
-                .source = R"ance(
+        test::checkSource(
+            {.source = R"ance(
 {
     include("declaration.nc", here);
 }
@@ -251,23 +235,19 @@ public f (x: 5) : Size
                 }},
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::UnexpectedType,
-                          .parameters =
-                              test::parameters(std::string {"'Size'"}, std::string {"'Type'"}),
-                          .location =
-                              test::SourceLocation::inPosition("declaration.nc", 2, 14)}
-                }
+                .expected_output      = {test::error(
+                 cet::diagnostics::UnexpectedType,
+                 test::SourceLocation::inPosition("declaration.nc", 2, 14),
+                 test::parameters(std::string {"'Size'"}, std::string {"'Type'"})
+             )}
             }
         );
     }
 
     TEST_CASE("A function's return type expression must evaluate to a type", "[language]")
     {
-        test::checkSources(
-            test::SourcesTest {
-                .source = R"ance(
+        test::checkSource(
+            {.source = R"ance(
 {
     include("declaration.nc", here);
 }
@@ -284,14 +264,11 @@ public f (x: Size) : true
                 }},
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::UnexpectedType,
-                          .parameters =
-                              test::parameters(std::string {"'Bool'"}, std::string {"'Type'"}),
-                          .location =
-                              test::SourceLocation::inPosition("declaration.nc", 2, 22)}
-                }
+                .expected_output      = {test::error(
+                 cet::diagnostics::UnexpectedType,
+                 test::SourceLocation::inPosition("declaration.nc", 2, 22),
+                 test::parameters(std::string {"'Bool'"}, std::string {"'Type'"})
+             )}
             }
         );
     }
@@ -301,9 +278,8 @@ public f (x: Size) : true
         "[language]"
     )
     {
-        test::checkSources(
-            test::SourcesTest {
-                .source = R"ance(
+        test::checkSource(
+            {.source = R"ance(
 {
     include("declaration.nc", here);
 
@@ -322,9 +298,7 @@ public factorial (n: Size) : Size
 )ance",
                 }},
 
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
@@ -333,9 +307,8 @@ public factorial (n: Size) : Size
         "[language]"
     )
     {
-        test::checkSources(
-            test::SourcesTest {
-                .source = R"ance(
+        test::checkSource(
+            {.source = R"ance(
 {
     include("declaration.nc", here);
 }
@@ -350,12 +323,10 @@ public f () : Size
                 }},
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::MissingReturnValue,
-                          .parameters = test::parameters(),
-                          .location = test::SourceLocation::inPosition("declaration.nc", 2, 1)}
-                }
+                .expected_output      = {test::error(
+                 cet::diagnostics::MissingReturnValue,
+                 test::SourceLocation::inPosition("declaration.nc", 2, 1)
+             )}
             }
         );
     }
@@ -365,9 +336,8 @@ public f () : Size
         "[language]"
     )
     {
-        test::checkSources(
-            test::SourcesTest {
-                .source = R"ance(
+        test::checkSource(
+            {.source = R"ance(
 {
     include("declaration.nc", here);
 }
@@ -384,12 +354,10 @@ public f () : Size
                 }},
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::MissingReturnValue,
-                          .parameters = test::parameters(),
-                          .location = test::SourceLocation::inPosition("declaration.nc", 2, 1)}
-                }
+                .expected_output      = {test::error(
+                 cet::diagnostics::MissingReturnValue,
+                 test::SourceLocation::inPosition("declaration.nc", 2, 1)
+             )}
             }
         );
     }

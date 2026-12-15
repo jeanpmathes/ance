@@ -30,8 +30,7 @@ namespace ance
     TEST_CASE("A 'while' statement repeats while its condition is true", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     var count: Size := 0;
 
@@ -44,24 +43,7 @@ namespace ance
 )ance",
 
                 .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"A"}),
-                          .location   = {}},
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"A"}),
-                          .location   = {}},
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"A"}),
-                          .location   = {}},
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"A"}),
-                          .location   = {}}
-                }
+                .expected_output      = {test::log("A"), test::log("A"), test::log("A"), test::log("A")}
             }
         );
     }
@@ -69,8 +51,7 @@ namespace ance
     TEST_CASE("A 'break' exits the inner-most 'while' statement", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     var outer_count: Size := 0;
 
@@ -96,39 +77,15 @@ namespace ance
 
                 .expected_compilation = test::Compilation::SUCCESS,
                 .expected_output      = {
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"A"}),
-                          .location   = {}},
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"1"}),
-                          .location   = {}},
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"A"}),
-                          .location   = {}},
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"2"}),
-                          .location   = {}},
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"A"}),
-                          .location   = {}},
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"3"}),
-                          .location   = {}},
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"A"}),
-                          .location   = {}},
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"4"}),
-                          .location   = {}}
-                }
+                 test::log("A"),
+                 test::log("1"),
+                 test::log("A"),
+                 test::log("2"),
+                 test::log("A"),
+                 test::log("3"),
+                 test::log("A"),
+                 test::log("4")
+             }
             }
         );
     }
@@ -136,8 +93,7 @@ namespace ance
     TEST_CASE("A 'continue' begins the next 'while' iteration", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     var count: Size := 0;
 
@@ -153,20 +109,7 @@ namespace ance
 )ance",
 
                 .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"A"}),
-                          .location   = {}},
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"A"}),
-                          .location   = {}},
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"A"}),
-                          .location   = {}}
-                }
+                .expected_output      = {test::log("A"), test::log("A"), test::log("A")}
             }
         );
     }
@@ -174,22 +117,19 @@ namespace ance
     TEST_CASE("The condition of a 'while' statement must be of type 'Bool'", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     while 1 do log1str("NOT OK");
 }
 )ance",
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::UndefinedUnaryOperator,
-                          .parameters =
-                              test::parameters(std::string {"not"}, std::string {"'Size'"}),
-                          .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 11)}
-                }
+                .expected_output      = {test::error(
+                 cet::diagnostics::UndefinedUnaryOperator,
+                 3,
+                 11,
+                 test::parameters(std::string {"not"}, std::string {"'Size'"})
+             )}
             }
         );
     }

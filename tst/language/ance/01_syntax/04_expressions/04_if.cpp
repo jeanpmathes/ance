@@ -33,38 +33,33 @@ namespace ance
     TEST_CASE("An 'if' expression returns the value of the taken branch", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     assert (if true then 1 else 2) == 1;
     assert (if false then 1 else 2) == 2;
 }
 )ance",
 
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
     TEST_CASE("An 'if' expression requires an 'else' branch", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let x: Size := if true then 1;
 }
 )ance",
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                     .diagnostic = ast::diagnostics::ExpectedToken,
-                     .parameters = test::parameters(std::string {"'else'"}),
-                     .location =
-                         test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 34)}
-                }
+                .expected_output      = {test::error(
+                 ast::diagnostics::ExpectedToken,
+                 3,
+                 34,
+                 test::parameters(std::string {"'else'"})
+             )}
             }
         );
     }
@@ -72,22 +67,19 @@ namespace ance
     TEST_CASE("The branches of an 'if' expression must have a common type", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let x: Size := if true then 1 else true;
 }
 )ance",
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                     .diagnostic = cet::diagnostics::NoCommonType,
-                     .parameters =
-                         test::parameters(std::string {"'Size'"}, std::string {"'Bool'"}),
-                     .location =
-                         test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 20)}
-                }
+                .expected_output      = {test::error(
+                 cet::diagnostics::NoCommonType,
+                 3,
+                 20,
+                 test::parameters(std::string {"'Size'"}, std::string {"'Bool'"})
+             )}
             }
         );
     }

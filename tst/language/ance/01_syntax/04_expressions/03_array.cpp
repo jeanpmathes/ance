@@ -21,8 +21,7 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     var a: [Size; 3];
 
@@ -31,31 +30,26 @@ namespace ance
 }
 )ance",
 
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
     TEST_CASE("The array type constructor expects an element type", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     var a: [5; 3];
 }
 )ance",
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::UnexpectedType,
-                          .parameters =
-                              test::parameters(std::string {"'Size'"}, std::string {"'Type'"}),
-                          .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 13)}
-                }
+                .expected_output      = {test::error(
+                 cet::diagnostics::UnexpectedType,
+                 3,
+                 13,
+                 test::parameters(std::string {"'Size'"}, std::string {"'Type'"})
+             )}
             }
         );
     }
@@ -63,22 +57,19 @@ namespace ance
     TEST_CASE("The array type constructor expects a size", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     var a: [Size; true];
 }
 )ance",
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::UnexpectedType,
-                          .parameters =
-                              test::parameters(std::string {"'Bool'"}, std::string {"'Size'"}),
-                          .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 19)}
-                }
+                .expected_output      = {test::error(
+                 cet::diagnostics::UnexpectedType,
+                 3,
+                 19,
+                 test::parameters(std::string {"'Bool'"}, std::string {"'Size'"})
+             )}
             }
         );
     }
@@ -86,8 +77,7 @@ namespace ance
     TEST_CASE("The array size can be the result of an expression", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     var a: [Size; 1 + 2];
 
@@ -95,33 +85,27 @@ namespace ance
 }
 )ance",
 
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
     TEST_CASE("The array size can be zero", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     var a: [Size; 0];
 }
 )ance",
 
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
     TEST_CASE("Array types can be nested", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     var a: [[Size; 2]; 3];
 
@@ -130,17 +114,14 @@ namespace ance
 }
 )ance",
 
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
     TEST_CASE("Array access works with nested arrays as well", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let a: [[Size; 2]; 2] := [[1, 2], [3, 4]];
 
@@ -149,9 +130,7 @@ namespace ance
 }
 )ance",
 
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
@@ -161,8 +140,7 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let a: [Size; 3] := [1, 2, 3];
 
@@ -170,17 +148,14 @@ namespace ance
 }
 )ance",
 
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
     TEST_CASE("An array constructor can declare its element type", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let a: [Size; 3] := [Size | 1, 2, 3];
 
@@ -188,9 +163,7 @@ namespace ance
 }
 )ance",
 
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
@@ -200,22 +173,19 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let a: [Size; 3] := [Size | 1, true, 3];
 }
 )ance",
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::UnexpectedType,
-                          .parameters =
-                              test::parameters(std::string {"'Bool'"}, std::string {"'Size'"}),
-                          .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 36)}
-                }
+                .expected_output      = {test::error(
+                 cet::diagnostics::UnexpectedType,
+                 3,
+                 36,
+                 test::parameters(std::string {"'Bool'"}, std::string {"'Size'"})
+             )}
             }
         );
     }
@@ -223,22 +193,19 @@ namespace ance
     TEST_CASE("The types of the elements must have a common type", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let a: [Size; 2] := [1, true];
 }
 )ance",
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::NoCommonType,
-                          .parameters =
-                              test::parameters(std::string {"'Size'"}, std::string {"'Bool'"}),
-                          .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 25)}
-                }
+                .expected_output      = {test::error(
+                 cet::diagnostics::NoCommonType,
+                 3,
+                 25,
+                 test::parameters(std::string {"'Size'"}, std::string {"'Bool'"})
+             )}
             }
         );
     }
@@ -249,16 +216,13 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let a: [Size; 0] := [Size |];
 }
 )ance",
 
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
@@ -268,21 +232,14 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let a: [Size; 0] := [];
 }
 )ance",
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::UntypedEmptyArray,
-                          .parameters = test::parameters(),
-                          .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 25)}
-                }
+                .expected_output      = {test::error(cet::diagnostics::UntypedEmptyArray, 3, 25)}
             }
         );
     }
@@ -290,8 +247,7 @@ namespace ance
     TEST_CASE("Out-of-bounds subscript access is not allowed", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let a: [Size; 3] := [1, 2, 3];
 
@@ -300,13 +256,12 @@ namespace ance
 )ance",
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::SubscriptOutOfBounds,
-                          .parameters = test::parameters(size_t {3}),
-                          .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 5, 14)}
-                }
+                .expected_output      = {test::error(
+                 cet::diagnostics::SubscriptOutOfBounds,
+                 5,
+                 14,
+                 test::parameters(size_t {3})
+             )}
             }
         );
     }
@@ -314,8 +269,7 @@ namespace ance
     TEST_CASE("The subscript index value must be a size", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let a: [Size; 3] := [1, 2, 3];
 
@@ -324,14 +278,12 @@ namespace ance
 )ance",
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::UnexpectedType,
-                          .parameters =
-                              test::parameters(std::string {"'Bool'"}, std::string {"'Size'"}),
-                          .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 5, 14)}
-                }
+                .expected_output      = {test::error(
+                 cet::diagnostics::UnexpectedType,
+                 5,
+                 14,
+                 test::parameters(std::string {"'Bool'"}, std::string {"'Size'"})
+             )}
             }
         );
     }
@@ -342,8 +294,7 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let x: Size := 5;
 
@@ -352,13 +303,12 @@ namespace ance
 )ance",
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::TypeNotSubscriptable,
-                          .parameters = test::parameters(std::string {"'Size'"}),
-                          .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 5, 12)}
-                }
+                .expected_output      = {test::error(
+                 cet::diagnostics::TypeNotSubscriptable,
+                 5,
+                 12,
+                 test::parameters(std::string {"'Size'"})
+             )}
             }
         );
     }
@@ -366,8 +316,7 @@ namespace ance
     TEST_CASE("It is possible to write to variable arrays", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     var a: [Size; 3] := [1, 2, 3];
 
@@ -377,17 +326,14 @@ namespace ance
 }
 )ance",
 
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
     TEST_CASE("It is possible to write to variable nested arrays", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     var a: [[Size; 2]; 3] := [[1, 2], [3, 4], [5, 6]];
 
@@ -399,17 +345,14 @@ namespace ance
 }
 )ance",
 
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
     TEST_CASE("It is not possible to write to constant arrays", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let a: [Size; 3] := [1, 2, 3];
 
@@ -418,13 +361,7 @@ namespace ance
 )ance",
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::StoreToNonVariable,
-                          .parameters = test::parameters(),
-                          .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 5, 5)}
-                }
+                .expected_output      = {test::error(cet::diagnostics::StoreToNonVariable, 5, 5)}
             }
         );
     }

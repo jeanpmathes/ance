@@ -13,8 +13,7 @@ namespace ance
     TEST_CASE("Floating-point literal suffixes select their precision", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source               = R"ance(
+            {.source               = R"ance(
 {
     assert typeof(1.0h) == Half;
     assert typeof(1.0s) == Single;
@@ -22,17 +21,14 @@ namespace ance
     assert typeof(1.0q) == Quad;
 }
 )ance",
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
     TEST_CASE("Floating-point literals can omit the integer part", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source               = R"ance(
+            {.source               = R"ance(
 {
     assert typeof(.5h) == Half;
     assert .5h == 0.5h;
@@ -44,17 +40,14 @@ namespace ance
     assert .5q == 0.5q;
 }
 )ance",
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
     TEST_CASE("Floating-point literals accept explicit leading signs", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source               = R"ance(
+            {.source               = R"ance(
 {
     assert typeof(+1.5h) == Half;
     assert typeof(-1.5h) == Half;
@@ -74,17 +67,14 @@ namespace ance
     assert -1.5q == 0.0q - 1.5q;
 }
 )ance",
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
     TEST_CASE("Floating-point literals accept signed decimal exponents", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source               = R"ance(
+            {.source               = R"ance(
 {
     assert typeof(1.5e-1h) == Half;
     assert typeof(1.5e+1h) == Half;
@@ -104,9 +94,7 @@ namespace ance
     assert 1.5e+1q == 15.0q;
 }
 )ance",
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
@@ -116,8 +104,7 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source               = R"ance(
+            {.source               = R"ance(
 {
     assert typeof(0.0e999999h) == Half;
     assert 0.0e999999h == 0.0h;
@@ -129,17 +116,14 @@ namespace ance
     assert 0.0e999999q == 0.0q;
 }
 )ance",
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
     TEST_CASE("Default-initialized floating-point values are zero", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source               = R"ance(
+            {.source               = R"ance(
 {
     var half: Half;
     var single: Single;
@@ -152,17 +136,14 @@ namespace ance
     assert quad == 0.0q;
 }
 )ance",
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
     TEST_CASE("Floating-point arithmetic preserves precision", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source               = R"ance(
+            {.source               = R"ance(
 {
     assert 6.0h + 2.0h == 8.0h;
     assert 6.0h - 2.0h == 4.0h;
@@ -182,17 +163,14 @@ namespace ance
     assert 6.0q / 2.0q == 3.0q;
 }
 )ance",
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
     TEST_CASE("Floating-point remainder follows IEEE semantics", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source               = R"ance(
+            {.source               = R"ance(
 {
     assert 7.0h % 4.0h == -1.0h;
     assert 7.0s % 4.0s == -1.0s;
@@ -200,17 +178,14 @@ namespace ance
     assert 7.0q % 4.0q == -1.0q;
 }
 )ance",
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
     TEST_CASE("Floating-point negation changes the sign", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source               = R"ance(
+            {.source               = R"ance(
 {
     assert -(1.0h) == -1.0h;
     assert -(1.0s) == -1.0s;
@@ -218,17 +193,14 @@ namespace ance
     assert -(1.0q) == -1.0q;
 }
 )ance",
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
     TEST_CASE("Floating-point relational operators compare numeric values", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source               = R"ance(
+            {.source               = R"ance(
 {
     assert 1.0h < 2.0h;
     assert 1.0s <= 1.0s;
@@ -236,9 +208,7 @@ namespace ance
     assert 2.0q >= 2.0q;
 }
 )ance",
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
@@ -248,8 +218,7 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source               = R"ance(
+            {.source               = R"ance(
 {
     assert 1.0h == 1.0h;
     assert 1.0h /= 2.0h;
@@ -261,9 +230,7 @@ namespace ance
     assert 1.0q /= 2.0q;
 }
 )ance",
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
@@ -273,24 +240,22 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source               = R"ance(
+            {.source               = R"ance(
 {
     let value: Half := 1.0h + 1.0s;
 }
 )ance",
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::UndefinedBinaryOperator,
-                          .parameters = test::parameters(
-                         std::string {"+"},
-                         std::string {"'Half'"},
-                         std::string {"'Single'"}
-                     ),
-                          .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 24)}
-                }
+                .expected_output      = {test::error(
+                 cet::diagnostics::UndefinedBinaryOperator,
+                 3,
+                 24,
+                 test::parameters(
+                     std::string {"+"},
+                     std::string {"'Half'"},
+                     std::string {"'Single'"}
+                 )
+             )}
             }
         );
     }

@@ -20,9 +20,8 @@ namespace ance
         "[language]"
     )
     {
-        test::checkSources(
-            test::SourcesTest {
-                .source = R"ance(
+        test::checkSource(
+            {.source = R"ance(
 {
     include("declaration.nc", here);
 
@@ -40,17 +39,14 @@ public f ()
 )ance",
                 }},
 
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
     TEST_CASE("The 'Unit' literal does not need to be specified explicitly", "[language]")
     {
-        test::checkSources(
-            test::SourcesTest {
-                .source = R"ance(
+        test::checkSource(
+            {.source = R"ance(
 {
     include("declaration.nc", here);
 }
@@ -67,13 +63,10 @@ public f ()
                 }},
 
                 .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::WARNING,
-                          .diagnostic = est::diagnostics::RedundantUnitReturn,
-                          .parameters = test::parameters(),
-                          .location =
-                              test::SourceLocation::inPosition("declaration.nc", 4, 12)}
-                }
+                .expected_output      = {test::warning(
+                 est::diagnostics::RedundantUnitReturn,
+                 test::SourceLocation::inPosition("declaration.nc", 4, 12)
+             )}
             }
         );
     }
@@ -83,9 +76,8 @@ public f ()
         "[language]"
     )
     {
-        test::checkSources(
-            test::SourcesTest {
-                .source = R"ance(
+        test::checkSource(
+            {.source = R"ance(
 {
     include("declaration.nc", here);
 
@@ -103,9 +95,7 @@ public f () : Size
 )ance",
                 }},
 
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
@@ -114,9 +104,8 @@ public f () : Size
         "[language]"
     )
     {
-        test::checkSources(
-            test::SourcesTest {
-                .source = R"ance(
+        test::checkSource(
+            {.source = R"ance(
 {
     include("declaration.nc", here);
 }
@@ -133,12 +122,10 @@ public f () : Size
                 }},
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::MissingReturnValue,
-                          .parameters = test::parameters(),
-                          .location = test::SourceLocation::inPosition("declaration.nc", 2, 1)}
-                }
+                .expected_output      = {test::error(
+                 cet::diagnostics::MissingReturnValue,
+                 test::SourceLocation::inPosition("declaration.nc", 2, 1)
+             )}
             }
         );
     }
@@ -149,8 +136,7 @@ public f () : Size
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     return;
 }
@@ -158,12 +144,8 @@ public f () : Size
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = bbt::diagnostics::ReturnOutsideFunction,
-                          .parameters = test::parameters(),
-                          .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 5)}
-                }
+                 test::error(bbt::diagnostics::ReturnOutsideFunction, 3, 5)
+             }
             }
         );
     }
@@ -173,9 +155,8 @@ public f () : Size
         "[language]"
     )
     {
-        test::checkSources(
-            test::SourcesTest {
-                .source = R"ance(
+        test::checkSource(
+            {.source = R"ance(
 {
     include("declaration.nc", here);
 }
@@ -193,12 +174,10 @@ public f ()
                 }},
 
                 .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::WARNING,
-                          .diagnostic = bbt::diagnostics::UnreachableCode,
-                          .parameters = test::parameters(),
-                          .location = test::SourceLocation::inPosition("declaration.nc", 5, 5)}
-                }
+                .expected_output      = {test::warning(
+                 bbt::diagnostics::UnreachableCode,
+                 test::SourceLocation::inPosition("declaration.nc", 5, 5)
+             )}
             }
         );
     }
@@ -208,9 +187,8 @@ public f ()
         "[language]"
     )
     {
-        test::checkSources(
-            test::SourcesTest {
-                .source = R"ance(
+        test::checkSource(
+            {.source = R"ance(
 {
     include("declaration.nc", here);
 
@@ -232,12 +210,7 @@ public f (condition: Bool)
                 }},
 
                 .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"OK"}),
-                          .location   = {}}
-                }
+                .expected_output      = {test::log("OK")}
             }
         );
     }

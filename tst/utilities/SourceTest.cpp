@@ -10,6 +10,7 @@
 
 #include "TemporaryDirectory.h"
 #include "ance/build/Compiler.h"
+#include "ance/cet/Diagnostics.h"
 #include "ance/core/Context.h"
 #include "ance/core/Reporter.h"
 #include "ance/sources/SourceTree.h"
@@ -63,6 +64,21 @@ namespace
 
         std::vector<ance::core::Diagnostic> messages;
     };
+
+    ance::test::ExpectedOutput expectedDiagnostic(
+        ance::core::DiagnosticLevel const                    level,
+        ance::core::DiagnosticDefinition const               diagnostic,
+        ance::test::SourceLocation                           location,
+        std::vector<ance::test::ExpectedDiagnosticParameter> parameters
+    )
+    {
+        return {
+            .level      = level,
+            .diagnostic = diagnostic,
+            .parameters = std::move(parameters),
+            .location   = std::move(location),
+        };
+    }
 }
 
 ance::test::SourceLocation ance::test::SourceLocation::inProject()
@@ -152,6 +168,71 @@ bool ance::test::ExpectedOutput::matches(
     );
 }
 
+ance::test::ExpectedOutput ance::test::log(std::string message)
+{
+    return {
+        .level      = core::DiagnosticLevel::INFO,
+        .diagnostic = cet::diagnostics::Log,
+        .parameters = parameters(std::move(message)),
+    };
+}
+
+ance::test::ExpectedOutput ance::test::error(
+    core::DiagnosticDefinition const         diagnostic,
+    size_t const                             line,
+    size_t const                             column,
+    std::vector<ExpectedDiagnosticParameter> parameters
+)
+{
+    return error(
+        diagnostic,
+        SourceLocation::inPosition(MAIN_SOURCE_FILE, line, column),
+        std::move(parameters)
+    );
+}
+
+ance::test::ExpectedOutput ance::test::error(
+    core::DiagnosticDefinition const         diagnostic,
+    SourceLocation                           location,
+    std::vector<ExpectedDiagnosticParameter> parameters
+)
+{
+    return expectedDiagnostic(
+        core::DiagnosticLevel::ERROR,
+        diagnostic,
+        std::move(location),
+        std::move(parameters)
+    );
+}
+
+ance::test::ExpectedOutput ance::test::warning(
+    core::DiagnosticDefinition const         diagnostic,
+    size_t const                             line,
+    size_t const                             column,
+    std::vector<ExpectedDiagnosticParameter> parameters
+)
+{
+    return warning(
+        diagnostic,
+        SourceLocation::inPosition(MAIN_SOURCE_FILE, line, column),
+        std::move(parameters)
+    );
+}
+
+ance::test::ExpectedOutput ance::test::warning(
+    core::DiagnosticDefinition const         diagnostic,
+    SourceLocation                           location,
+    std::vector<ExpectedDiagnosticParameter> parameters
+)
+{
+    return expectedDiagnostic(
+        core::DiagnosticLevel::WARNING,
+        diagnostic,
+        std::move(location),
+        std::move(parameters)
+    );
+}
+
 std::ostream& ance::test::operator<<(std::ostream& out, ExpectedOutput const& output)
 {
     out << "ExpectedOutput{level=";
@@ -238,26 +319,12 @@ std::ostream& ance::test::operator<<(std::ostream& out, SourceLocation const& lo
     return out;
 }
 
-void ance::test::checkSource(
-    std::string_view const                      source,
-    Compilation const                           expected_compilation,
-    std::initializer_list<ExpectedOutput> const expected_output
-)
-{
-    checkSources(source, {}, expected_compilation, expected_output);
-}
-
-void ance::test::checkSources(
-    std::string_view const                      source,
-    std::initializer_list<Source> const         additional_sources,
-    Compilation const                           expected_compilation,
-    std::initializer_list<ExpectedOutput> const expected_output
-)
+void ance::test::checkSource(SourceTest const& test)
 {
     TestProject project;
-    project.addSource(MAIN_SOURCE_FILE, source);
+    project.addSource(MAIN_SOURCE_FILE, test.source);
 
-    for (auto const& [relative_path, content] : additional_sources)
+    for (auto const& [relative_path, content] : test.additional_sources)
         project.addSource(relative_path, content);
 
     static bool const locale_initialized = [] {
@@ -277,11 +344,11 @@ void ance::test::checkSources(
     build::Compiler compiler(source_tree, reporter, context);
     bool const      success = compiler.compile(MAIN_SOURCE_FILE);
 
-    CHECK(success == (expected_compilation == Compilation::SUCCESS));
-    REQUIRE(diagnostics.messages.size() == expected_output.size());
+    CHECK(success == (test.expected_compilation == Compilation::SUCCESS));
+    REQUIRE(diagnostics.messages.size() == test.expected_output.size());
 
     for (auto const& [expected, actual] :
-         std::views::zip(expected_output, diagnostics.messages))
+         std::views::zip(test.expected_output, diagnostics.messages))
     {
         INFO("Expected diagnostic: " << expected);
         INFO("Actual ID: " << actual.id);
@@ -293,19 +360,4 @@ void ance::test::checkSources(
 
         CHECK(expected.matches(actual, source_tree));
     }
-}
-
-void ance::test::checkSource(SourceTest const& test)
-{
-    checkSource(test.source, test.expected_compilation, test.expected_output);
-}
-
-void ance::test::checkSources(SourcesTest const& test)
-{
-    checkSources(
-        test.source,
-        test.additional_sources,
-        test.expected_compilation,
-        test.expected_output
-    );
 }

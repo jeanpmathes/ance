@@ -35,8 +35,7 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     assert (match 2 with
     {
@@ -54,17 +53,14 @@ namespace ance
 }
 )ance",
 
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
     TEST_CASE("The results of a 'match' expression must have a common type", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let value: Size := match 1 with
     {
@@ -75,14 +71,12 @@ namespace ance
 )ance",
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                     .diagnostic = cet::diagnostics::NoCommonType,
-                     .parameters =
-                         test::parameters(std::string {"'Size'"}, std::string {"'Bool'"}),
-                     .location =
-                         test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 24)}
-                }
+                .expected_output      = {test::error(
+                 cet::diagnostics::NoCommonType,
+                 3,
+                 24,
+                 test::parameters(std::string {"'Size'"}, std::string {"'Bool'"})
+             )}
             }
         );
     }

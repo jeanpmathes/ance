@@ -1,7 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include "ance/cet/Diagnostics.h"
-
 #include "SourceTest.h"
 
 namespace ance
@@ -13,9 +11,8 @@ namespace ance
 
     TEST_CASE("A 'do' declaration evaluates its statement", "[language]")
     {
-        test::checkSources(
-            test::SourcesTest {
-                .source = R"ance(
+        test::checkSource(
+            {.source = R"ance(
 {
     include("declaration.nc", here);
 }
@@ -29,21 +26,15 @@ do log1str("OK");
                 }},
 
                 .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"OK"}),
-                          .location   = {}}
-                }
+                .expected_output      = {test::log("OK")}
             }
         );
     }
 
     TEST_CASE("A 'do' declaration can use names declared outside of it", "[language]")
     {
-        test::checkSources(
-            test::SourcesTest {
-                .source = R"ance(
+        test::checkSource(
+            {.source = R"ance(
 {
     include("declaration.nc", here);
 }
@@ -58,17 +49,14 @@ public value: Size := 42;
 )ance",
                 }},
 
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
     TEST_CASE("All 'do' declarations in an unordered scope are evaluated", "[language]")
     {
-        test::checkSources(
-            test::SourcesTest {
-                .source = R"ance(
+        test::checkSource(
+            {.source = R"ance(
 {
     include("declaration.nc", here);
 }
@@ -87,16 +75,7 @@ do log1str("OK");
                 }},
 
                 .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"OK"}),
-                          .location   = {}},
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"OK"}),
-                          .location   = {}}
-                }
+                .expected_output      = {test::log("OK"), test::log("OK")}
             }
         );
     }

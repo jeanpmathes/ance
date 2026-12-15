@@ -21,8 +21,7 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     match 2 with
     {
@@ -41,16 +40,7 @@ namespace ance
 )ance",
 
                 .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"OK"}),
-                          .location   = {}},
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"OK"}),
-                          .location   = {}}
-                }
+                .expected_output      = {test::log("OK"), test::log("OK")}
             }
         );
     }
@@ -61,8 +51,7 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     match 1 with
     {
@@ -73,14 +62,12 @@ namespace ance
 )ance",
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::UnexpectedType,
-                          .parameters =
-                              test::parameters(std::string {"'Bool'"}, std::string {"'Size'"}),
-                          .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 5, 9)}
-                }
+                .expected_output      = {test::error(
+                 cet::diagnostics::UnexpectedType,
+                 5,
+                 9,
+                 test::parameters(std::string {"'Bool'"}, std::string {"'Size'"})
+             )}
             }
         );
     }
@@ -88,8 +75,7 @@ namespace ance
     TEST_CASE("A 'match' statement must be exhaustive", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     match 1 with
     {
@@ -100,13 +86,12 @@ namespace ance
 )ance",
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::IncompleteMatch,
-                          .parameters = test::parameters(std::string {"'Size'"}),
-                          .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 5)}
-                }
+                .expected_output      = {test::error(
+                 cet::diagnostics::IncompleteMatch,
+                 3,
+                 5,
+                 test::parameters(std::string {"'Size'"})
+             )}
             }
         );
     }
@@ -117,8 +102,7 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     match 1 with
     {
@@ -140,11 +124,8 @@ namespace ance
                               {{.parameters = test::parameters(),
                                 .location   = test::SourceLocation::
                                     inPosition(test::MAIN_SOURCE_FILE, 5, 9)}}},
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"OK"}),
-                          .location   = {}}
-                }
+                 test::log("OK")
+             }
             }
         );
     }
@@ -156,8 +137,7 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     match 1 with
     {
@@ -178,11 +158,8 @@ namespace ance
                               {{.parameters = test::parameters(),
                                 .location   = test::SourceLocation::
                                     inPosition(test::MAIN_SOURCE_FILE, 5, 9)}}},
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"OK"}),
-                          .location   = {}}
-                }
+                 test::log("OK")
+             }
             }
         );
     }
@@ -193,8 +170,7 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     match 1 with
     {
@@ -215,11 +191,8 @@ namespace ance
                               {{.parameters = test::parameters(),
                                 .location   = test::SourceLocation::
                                     inPosition(test::MAIN_SOURCE_FILE, 5, 9)}}},
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"OK"}),
-                          .location   = {}}
-                }
+                 test::log("OK")
+             }
             }
         );
     }

@@ -21,9 +21,8 @@ namespace ance
         "[language]"
     )
     {
-        test::checkSources(
-            test::SourcesTest {
-                .source = R"ance(
+        test::checkSource(
+            {.source = R"ance(
 {
     include("declarations.nc", here);
 
@@ -39,17 +38,14 @@ public first: String := "first";
 )ance",
                 }},
 
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
     TEST_CASE("A declaration that depends on itself is invalid", "[language]")
     {
-        test::checkSources(
-            test::SourcesTest {
-                .source = R"ance(
+        test::checkSource(
+            {.source = R"ance(
 {
     include("declarations.nc", here);
 }
@@ -63,24 +59,19 @@ public a: String := a;
                 }},
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::UnresolvedName,
-                          .parameters = test::parameters(
-                         core::Identifier::make("a", core::Location::nowhere())
-                     ),
-                          .location =
-                              test::SourceLocation::inPosition("declarations.nc", 2, 21)}
-                }
+                .expected_output      = {test::error(
+                 cet::diagnostics::UnresolvedName,
+                 test::SourceLocation::inPosition("declarations.nc", 2, 21),
+                 test::parameters(core::Identifier::make("a", core::Location::nowhere()))
+             )}
             }
         );
     }
 
     TEST_CASE("Declarations forming a cyclical chain are invalid", "[language]")
     {
-        test::checkSources(
-            test::SourcesTest {
-                .source = R"ance(
+        test::checkSource(
+            {.source = R"ance(
 {
     include("declarations.nc", here);
 }
@@ -96,21 +87,21 @@ public b: String := a;
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::UnresolvedName,
-                          .parameters = test::parameters(
+                 test::error(
+                     cet::diagnostics::UnresolvedName,
+                     test::SourceLocation::inPosition("declarations.nc", 2, 21),
+                     test::parameters(
                          core::Identifier::make("b", core::Location::nowhere())
-                     ),
-                          .location =
-                              test::SourceLocation::inPosition("declarations.nc", 2, 21)},
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::UnresolvedName,
-                          .parameters = test::parameters(
+                     )
+                 ),
+                 test::error(
+                     cet::diagnostics::UnresolvedName,
+                     test::SourceLocation::inPosition("declarations.nc", 3, 21),
+                     test::parameters(
                          core::Identifier::make("a", core::Location::nowhere())
-                     ),
-                          .location =
-                              test::SourceLocation::inPosition("declarations.nc", 3, 21)}
-                }
+                     )
+                 )
+             }
             }
         );
     }

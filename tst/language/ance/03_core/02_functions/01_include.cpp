@@ -16,9 +16,8 @@ namespace ance
         "[language]"
     )
     {
-        test::checkSources(
-            test::SourcesTest {
-                .source = R"ance(
+        test::checkSource(
+            {.source = R"ance(
 {
     include("first.nc", here);
     include("nested/second.nc", here);
@@ -42,9 +41,7 @@ public second: String := "second";
 )ance",
                      }},
 
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 }

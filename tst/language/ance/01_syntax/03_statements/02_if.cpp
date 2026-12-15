@@ -17,8 +17,7 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     if true then
         log1str("OK");
@@ -39,20 +38,7 @@ namespace ance
 )ance",
 
                 .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"OK"}),
-                          .location   = {}},
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"OK"}),
-                          .location   = {}},
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"OK"}),
-                          .location   = {}}
-                }
+                .expected_output      = {test::log("OK"), test::log("OK"), test::log("OK")}
             }
         );
     }
@@ -60,8 +46,7 @@ namespace ance
     TEST_CASE("The 'if' and 'else' statements can be chained", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     if false then
         log1str("NOT OK");
@@ -77,12 +62,7 @@ namespace ance
 )ance",
 
                 .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"OK"}),
-                          .location   = {}}
-                }
+                .expected_output      = {test::log("OK")}
             }
         );
     }
@@ -90,8 +70,7 @@ namespace ance
     TEST_CASE("The condition of an 'if' statement must be of type 'Bool'", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     if 1 then
         log1str("NOT OK");
@@ -99,14 +78,12 @@ namespace ance
 )ance",
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::UnexpectedType,
-                          .parameters =
-                              test::parameters(std::string {"'Size'"}, std::string {"'Bool'"}),
-                          .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 8)}
-                }
+                .expected_output      = {test::error(
+                 cet::diagnostics::UnexpectedType,
+                 3,
+                 8,
+                 test::parameters(std::string {"'Size'"}, std::string {"'Bool'"})
+             )}
             }
         );
     }

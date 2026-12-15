@@ -19,9 +19,8 @@ namespace ance
 
     TEST_CASE("Types can be read from local names", "[language]")
     {
-        test::checkSources(
-            test::SourcesTest {
-                .source               = R"ance(
+        test::checkSource(
+            {.source               = R"ance(
 {
     let x_type: Type := String;
     let x: x_type := "Text";
@@ -29,17 +28,14 @@ namespace ance
     assert x == "Text";
 }
 )ance",
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
     TEST_CASE("Types can be read from global names", "[language]")
     {
-        test::checkSources(
-            test::SourcesTest {
-                .source             = R"ance(
+        test::checkSource(
+            {.source             = R"ance(
 {
     include("declarations.nc", here);
 
@@ -55,17 +51,14 @@ public type: Type := String;
 )ance",
                 }},
 
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
     TEST_CASE("Types can be computed from functions", "[language]")
     {
-        test::checkSources(
-            test::SourcesTest {
-                .source             = R"ance(
+        test::checkSource(
+            {.source             = R"ance(
 {
     include("declarations.nc", here);
 
@@ -89,9 +82,7 @@ public compute_type (input: String) : Type
 )ance",
                 }},
 
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 }

@@ -28,8 +28,7 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let x: String := "value";
     log1str(x);
@@ -37,11 +36,7 @@ namespace ance
 )ance",
 
                 .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"value"})}
-                }
+                .expected_output      = {test::log("value")}
             }
         );
     }
@@ -49,8 +44,7 @@ namespace ance
     TEST_CASE("A name cannot be used if it has not been defined earlier", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     log1str(x);
 
@@ -59,15 +53,12 @@ namespace ance
 )ance",
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::UnresolvedName,
-                          .parameters = test::parameters(
-                         core::Identifier::make("x", core::Location::nowhere())
-                     ),
-                          .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 13)}
-                }
+                .expected_output      = {test::error(
+                 cet::diagnostics::UnresolvedName,
+                 3,
+                 13,
+                 test::parameters(core::Identifier::make("x", core::Location::nowhere()))
+             )}
             }
         );
     }
@@ -78,8 +69,7 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let x: String := "outer";
     assert x == "outer";
@@ -93,17 +83,14 @@ namespace ance
 }
 )ance",
 
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
     TEST_CASE("A nested ordered scope cannot hide an outer used name", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let x: String := "outer";
 
@@ -117,17 +104,16 @@ namespace ance
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level      = core::DiagnosticLevel::INFO,
-                          .diagnostic = cet::diagnostics::Log,
-                          .parameters = test::parameters(std::string {"outer"})},
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::LateShadowing,
-                          .parameters = test::parameters(
+                 test::log("outer"),
+                 test::error(
+                     cet::diagnostics::LateShadowing,
+                     8,
+                     9,
+                     test::parameters(
                          core::Identifier::make("x", core::Location::nowhere())
-                     ),
-                          .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 8, 9)}
-                }
+                     )
+                 )
+             }
             }
         );
     }
@@ -135,8 +121,7 @@ namespace ance
     TEST_CASE("A defined name can be erased", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let x: String := "value";
 
@@ -144,17 +129,14 @@ namespace ance
 }
 )ance",
 
-                .expected_compilation = test::Compilation::SUCCESS,
-                .expected_output      = {}
-            }
+             .expected_compilation = test::Compilation::SUCCESS}
         );
     }
 
     TEST_CASE("An erased name cannot be used afterwards", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let x: String := "value";
 
@@ -188,8 +170,7 @@ namespace ance
     TEST_CASE("A name can only be erased in the scope it was declared in", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let x: String := "value";
 
@@ -200,15 +181,12 @@ namespace ance
 )ance",
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = cet::diagnostics::CannotEraseOuterName,
-                          .parameters = test::parameters(
-                         core::Identifier::make("x", core::Location::nowhere())
-                     ),
-                          .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 6, 15)}
-                }
+                .expected_output      = {test::error(
+                 cet::diagnostics::CannotEraseOuterName,
+                 6,
+                 15,
+                 test::parameters(core::Identifier::make("x", core::Location::nowhere()))
+             )}
             }
         );
     }
@@ -220,8 +198,7 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let x: String := "outer";
 

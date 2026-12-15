@@ -14,8 +14,7 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     @#$%
 }
@@ -23,12 +22,8 @@ namespace ance
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                          .diagnostic = ast::diagnostics::UnexpectedCharacter,
-                          .parameters = test::parameters(),
-                          .location =
-                              test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 5)}
-                }
+                 test::error(ast::diagnostics::UnexpectedCharacter, 3, 5)
+             }
             }
         );
     }
@@ -36,8 +31,7 @@ namespace ance
     TEST_CASE("A missing semicolon is reported after the previous token", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let x: Size := 1
     let y: Size := 2;
@@ -45,13 +39,7 @@ namespace ance
 )ance",
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                     .diagnostic = ast::diagnostics::MissingSemicolon,
-                     .parameters = test::parameters(),
-                     .location =
-                         test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 21)}
-                }
+                .expected_output      = {test::error(ast::diagnostics::MissingSemicolon, 3, 21)}
             }
         );
     }
@@ -62,8 +50,7 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let x: Size := 1
     let y: Size := 2 3;
@@ -72,17 +59,9 @@ namespace ance
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                     .diagnostic = ast::diagnostics::MissingSemicolon,
-                     .parameters = test::parameters(),
-                     .location =
-                         test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 21)},
-                    {.level      = core::DiagnosticLevel::ERROR,
-                     .diagnostic = ast::diagnostics::MissingSemicolon,
-                     .parameters = test::parameters(),
-                     .location =
-                         test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 4, 21)}
-                }
+                 test::error(ast::diagnostics::MissingSemicolon, 3, 21),
+                 test::error(ast::diagnostics::MissingSemicolon, 4, 21)
+             }
             }
         );
     }
@@ -90,8 +69,7 @@ namespace ance
     TEST_CASE("A missing closing bracket is reported", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let x: Size := (1;
 }
@@ -99,12 +77,8 @@ namespace ance
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                     .diagnostic = ast::diagnostics::ClosingBracketMismatch,
-                     .parameters = test::parameters(),
-                     .location =
-                         test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 22)}
-                }
+                 test::error(ast::diagnostics::ClosingBracketMismatch, 3, 22)
+             }
             }
         );
     }
@@ -112,21 +86,19 @@ namespace ance
     TEST_CASE("An expression statement cannot start with a prefix operator", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     -a;
 }
 )ance",
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                     .diagnostic = ast::diagnostics::UnexpectedToken,
-                     .parameters = test::parameters(std::string {"-"}),
-                     .location =
-                         test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 5)}
-                }
+                .expected_output      = {test::error(
+                 ast::diagnostics::UnexpectedToken,
+                 3,
+                 5,
+                 test::parameters(std::string {"-"})
+             )}
             }
         );
     }
@@ -134,21 +106,19 @@ namespace ance
     TEST_CASE("A single expected token is named in the error", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let x := 1;
 }
 )ance",
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                     .diagnostic = ast::diagnostics::ExpectedToken,
-                     .parameters = test::parameters(std::string {"':'"}),
-                     .location =
-                         test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 11)}
-                }
+                .expected_output      = {test::error(
+                 ast::diagnostics::ExpectedToken,
+                 3,
+                 11,
+                 test::parameters(std::string {"':'"})
+             )}
             }
         );
     }
@@ -159,19 +129,17 @@ namespace ance
     )
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 erase ;
 )ance",
 
                 .expected_compilation = test::Compilation::FAILURE,
-                .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                     .diagnostic = ast::diagnostics::ExpectedToken,
-                     .parameters = test::parameters(std::string {"IDENTIFIER"}),
-                     .location =
-                         test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 2, 7)}
-                }
+                .expected_output      = {test::error(
+                 ast::diagnostics::ExpectedToken,
+                 2,
+                 7,
+                 test::parameters(std::string {"IDENTIFIER"})
+             )}
             }
         );
     }
@@ -179,8 +147,7 @@ erase ;
     TEST_CASE("Syntax errors in following statements are reported as well", "[language]")
     {
         test::checkSource(
-            test::SourceTest {
-                .source = R"ance(
+            {.source = R"ance(
 {
     let x := 1;
     if true then { let y: Size := 2; }
@@ -190,17 +157,19 @@ erase ;
 
                 .expected_compilation = test::Compilation::FAILURE,
                 .expected_output      = {
-                    {.level      = core::DiagnosticLevel::ERROR,
-                     .diagnostic = ast::diagnostics::ExpectedToken,
-                     .parameters = test::parameters(std::string {"':'"}),
-                     .location =
-                         test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 3, 11)},
-                    {.level      = core::DiagnosticLevel::ERROR,
-                     .diagnostic = ast::diagnostics::ExpectedToken,
-                     .parameters = test::parameters(std::string {"':'"}),
-                     .location =
-                         test::SourceLocation::inPosition(test::MAIN_SOURCE_FILE, 5, 11)}
-                }
+                 test::error(
+                     ast::diagnostics::ExpectedToken,
+                     3,
+                     11,
+                     test::parameters(std::string {"':'"})
+                 ),
+                 test::error(
+                     ast::diagnostics::ExpectedToken,
+                     5,
+                     11,
+                     test::parameters(std::string {"':'"})
+                 )
+             }
             }
         );
     }
