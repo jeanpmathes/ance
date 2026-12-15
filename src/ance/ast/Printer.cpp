@@ -227,7 +227,7 @@ struct ance::ast::Printer::Implementation
         void doVisit(Match const& match_statement) override
         {
             print("match ");
-            visit(*match_statement.condition);
+            visit(*match_statement.value);
             print(" with");
             line();
             print("{");
@@ -471,7 +471,7 @@ struct ance::ast::Printer::Implementation
         void doVisit(MatchExpression const& match_expression) override
         {
             print("match ");
-            visit(*match_expression.condition);
+            visit(*match_expression.value);
             print(" with");
             line();
             print("{");

@@ -311,7 +311,7 @@ namespace
                         "Matches an expression against a series of patterns and executes "
                         "the code of the first matching pattern.",
                         [](auto& node) {
-                            node.owned(Expression, "condition");
+                            node.owned(Expression, "value");
                             node.owned(
                                 MatchCase,
                                 "cases",
@@ -568,9 +568,9 @@ namespace
                         MatchExpression,
                         "An expression that evaluates to one of several expressions "
                         "based "
-                        "on a condition.",
+                        "on a value.",
                         [](auto& node) {
-                            node.owned(Expression, "condition");
+                            node.owned(Expression, "value");
                             node.owned(
                                 MatchExpressionCase,
                                 "cases",

@@ -1503,7 +1503,7 @@ namespace ance::ast
         {
             trace("MatchExpression", context);
 
-            utility::Owned<Expression> condition = expectExpression(context->condition);
+            utility::Owned<Expression> value = expectExpression(context->value);
 
             utility::List<utility::Owned<MatchExpressionCase>> cases;
             for (grammar::anceParser::MatchExpressionCaseContext* case_context :
@@ -1518,7 +1518,7 @@ namespace ance::ast
             }
 
             Expression* expression = new MatchExpression(
-                std::move(condition),
+                std::move(value),
                 std::move(cases),
                 location(context)
             );

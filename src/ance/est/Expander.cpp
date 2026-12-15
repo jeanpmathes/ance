@@ -161,15 +161,6 @@ struct ance::est::Expander::Implementation
                 );
             }
 
-            utility::Owned<Statement> createExpansionAssignment(
-                core::Identifier const& identifier,
-                core::Assigner const    assigner,
-                ast::Expression const&  expression
-            )
-            {
-                return createAssignment(identifier, assigner, ast_.expand(expression));
-            }
-
             utility::Owned<Statement> createAssignmentToResult(
                 core::Assigner const       assigner,
                 utility::Owned<Expression> value
@@ -186,42 +177,6 @@ struct ance::est::Expander::Implementation
             {
                 assert(result_.hasValue());
                 return createAssignmentToResult(assigner, ast_.expand(expression));
-            }
-
-            void pushAssignment(
-                core::Identifier const&    identifier,
-                core::Assigner const       assigner,
-                utility::Owned<Expression> value
-            )
-            {
-                pushStatement(createAssignment(identifier, assigner, std::move(value)));
-            }
-
-            void pushExpansionAssignment(
-                core::Identifier const& identifier,
-                core::Assigner const    assigner,
-                ast::Expression const&  expression
-            )
-            {
-                pushStatement(
-                    createExpansionAssignment(identifier, assigner, expression)
-                );
-            }
-
-            void pushAssignmentToResult(
-                core::Assigner const       assigner,
-                utility::Owned<Expression> value
-            )
-            {
-                pushStatement(createAssignmentToResult(assigner, std::move(value)));
-            }
-
-            void pushExpansionAssignmentToResult(
-                core::Assigner const   assigner,
-                ast::Expression const& expression
-            )
-            {
-                pushStatement(createExpansionAssignmentToResult(assigner, expression));
             }
 
             void pushStatement(utility::Owned<Statement> statement)
@@ -646,7 +601,7 @@ struct ance::est::Expander::Implementation
         {
             SBuilder builder(*this);
 
-            utility::Owned<Expression> condition = expand(*match_statement.condition);
+            utility::Owned<Expression> value = expand(*match_statement.value);
 
             utility::List<utility::Owned<MatchCase>> cases;
             for (auto& match_case : match_statement.cases)
@@ -656,7 +611,7 @@ struct ance::est::Expander::Implementation
 
             builder.pushStatement(
                 utility::makeOwned<Match>(
-                    std::move(condition),
+                    std::move(value),
                     std::move(cases),
                     match_statement.location
                 )
@@ -1049,7 +1004,7 @@ struct ance::est::Expander::Implementation
 
             builder.pushStatement(
                 utility::makeOwned<Match>(
-                    expand(*match_expression.condition),
+                    expand(*match_expression.value),
                     std::move(cases),
                     match_expression.location
                 )

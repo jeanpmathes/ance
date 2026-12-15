@@ -71,7 +71,7 @@ subscript
     ;
 
 statementLikeExpression
-    : 'match' condition=expression 'with' '{' ( matchExpressionCase ( ',' matchExpressionCase )* )? '}' # MatchExpression
+    : 'match' value=expression 'with' '{' ( matchExpressionCase ( ',' matchExpressionCase )* )? '}' # MatchExpression
     | '{' ( statement )* ( '=>' expression )? '}' # BlockExpression
     ;
 
