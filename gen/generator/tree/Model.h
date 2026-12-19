@@ -188,10 +188,7 @@ namespace tree
 
     constexpr std::size_t ROOT_NODE_INDEX = 0;
 
-    Model buildModel(
-        Definition::TreeBuilder const& builder,
-        std::string const&             tree_name
-    );
+    Model buildModel(Definition::TreeDefinition const& tree);
 }
 
 #endif

@@ -1,15 +1,27 @@
 add_subdirectory(generator)
 
-function(add_tree_generator NAME)
-    set(DEF_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/${NAME}.cpp")
+function(add_tree_generator SOURCE)
+    cmake_parse_arguments(PARSE_ARGV 1 ARG "" "" "TREES")
+
+    if (ARG_UNPARSED_ARGUMENTS)
+        message(FATAL_ERROR "add_tree_generator(${SOURCE}): unexpected arguments: ${ARG_UNPARSED_ARGUMENTS}")
+    endif ()
+
+    if (NOT ARG_TREES)
+        message(FATAL_ERROR "add_tree_generator(${SOURCE}): at least one tree must be given with TREES")
+    endif ()
+
+    set(DEF_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/${SOURCE}.cpp")
     target_sources(ance_generator PRIVATE "${DEF_SOURCE}")
 
-    set(HEADER_OUT "${ANCE_GENERATED_INCLUDE_DIR}/ance/${NAME}/Node.h")
-    set(SOURCE_OUT "${ANCE_GENERATED_INCLUDE_DIR}/ance/${NAME}/Node.generated.cpp")
+    foreach (TREE IN LISTS ARG_TREES)
+        set(HEADER_OUT "${ANCE_GENERATED_INCLUDE_DIR}/ance/${TREE}/Node.h")
+        set(SOURCE_OUT "${ANCE_GENERATED_INCLUDE_DIR}/ance/${TREE}/Node.generated.cpp")
 
-    target_sources(ance_compiler PRIVATE "${SOURCE_OUT}" "${HEADER_OUT}")
+        target_sources(ance_compiler PRIVATE "${SOURCE_OUT}" "${HEADER_OUT}")
 
-    set_property(GLOBAL APPEND PROPERTY ANCE_GENERATOR_OUTPUTS "${HEADER_OUT}" "${SOURCE_OUT}")
+        set_property(GLOBAL APPEND PROPERTY ANCE_GENERATOR_OUTPUTS "${HEADER_OUT}" "${SOURCE_OUT}")
+    endforeach ()
 endfunction()
 
 add_subdirectory(tree)

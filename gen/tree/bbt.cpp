@@ -47,7 +47,7 @@ namespace
 }
 
 [[maybe_unused]] static tree::Definition bbt =
-    tree::Definition::create()
+    tree::Definition::create("bbt")
         .node(
             Flows,
             "A set of flows, e.g. all flows of a file.",

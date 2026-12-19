@@ -4,8 +4,10 @@ add_executable(ance_generator
         DefinitionRegistry.cpp
         tree/Definition.cpp
         tree/Emitter.cpp
+        tree/Extensions.cpp
         tree/Model.cpp
         tree/MemberSummaries.cpp
+        tree/Validation.cpp
         utility/Strings.cpp
 )
 

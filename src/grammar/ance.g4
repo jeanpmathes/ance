@@ -5,7 +5,7 @@ unorderedScopeFile : ( declaration )* EOF ;
 orderedScopeFile : statement EOF ;
 
 // todo: plan to re-think all syntax, streamline it, simplify it, make it more consistent and logical
-// todo: also make sure that EST is perfectly valid AST as well, needs things like the code expression
+// todo: also make sure that RST is perfectly valid AST as well, needs things like the code expression
 
 declaration
     : 'do' statement # RunnableDeclaration

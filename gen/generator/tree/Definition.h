@@ -1,12 +1,11 @@
 #ifndef TREE_DEFINITION_H
 #define TREE_DEFINITION_H
 
-#include "../Definition.h"
+#include "../Definition.h" // todo: get rid of ..
 
 #include <filesystem>
 #include <functional>
 #include <optional>
-#include <source_location>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -24,9 +23,6 @@ namespace tree
     class Definition : public ::Definition
     {
       public:
-        struct CategoryBuilder;
-        struct NodeBuilder;
-
         /// A handle for a type used in a tree: a node, a category, or an external
         /// type. Handles are declared before the tree is built, so that members can
         /// use them as types even before the node or category itself is defined.
@@ -66,49 +62,10 @@ namespace tree
             {}
         };
 
-        struct
-            TreeBuilder // todo: maybe there is a nicer way to write the builder and design the API
-        {
-            std::source_location location;
-
-            std::vector<CategoryBuilder> categories = {};
-            std::vector<NodeBuilder>     nodes      = {};
-
-            TreeBuilder& category(
-                Category const&                              category,
-                std::string const&                           category_description,
-                std::function<void(CategoryBuilder&)> const& builder
-            );
-            TreeBuilder& node(
-                Node const&                              node,
-                std::string const&                       node_description,
-                std::function<void(NodeBuilder&)> const& builder
-            );
-        };
-
         struct MethodDefinition
         {
             std::string signature;
             bool        is_pure_virtual = false;
-        };
-
-        struct CategoryBuilder
-        {
-            Category    category;
-            std::string description;
-
-            std::vector<NodeBuilder>      nodes   = {};
-            std::vector<MethodDefinition> methods = {};
-
-            CategoryBuilder& node(
-                Node const&                              node,
-                std::string const&                       node_description,
-                std::function<void(NodeBuilder&)> const& builder
-            );
-            CategoryBuilder& method(
-                std::string const& signature,
-                bool               is_pure_virtual = false
-            );
         };
 
         enum class AttributeType
@@ -184,7 +141,7 @@ namespace tree
             BriefSummaryFromContext,
             BriefSummaryFromFullSummary>;
 
-        struct NodeBuilder
+        struct NodeDefinition
         {
             Node        node;
             std::string description;
@@ -193,6 +150,30 @@ namespace tree
             std::vector<MethodDefinition> methods = {};
 
             std::optional<BriefSummary> brief_summary = std::nullopt;
+        };
+
+        struct CategoryDefinition
+        {
+            Category    category;
+            std::string description;
+
+            std::vector<NodeDefinition>   nodes   = {};
+            std::vector<MethodDefinition> methods = {};
+        };
+
+        struct TreeDefinition
+        {
+            std::string name;
+
+            std::vector<CategoryDefinition> categories = {};
+            std::vector<NodeDefinition>     nodes      = {};
+
+            std::vector<CategoryDefinition> extensions = {};
+        };
+
+        struct NodeBuilder
+        {
+            NodeDefinition definition;
 
             NodeBuilder& attribute(
                 AttributeType      attribute_type,
@@ -224,19 +205,60 @@ namespace tree
             NodeBuilder& briefSummaryFromFullSummary();
         };
 
+        struct CategoryBuilder
+        {
+            CategoryDefinition definition;
+
+            CategoryBuilder& node(
+                Node const&                              node,
+                std::string const&                       node_description,
+                std::function<void(NodeBuilder&)> const& builder
+            );
+            CategoryBuilder& method(
+                std::string const& signature,
+                bool               is_pure_virtual = false
+            );
+        };
+
+        struct TreeBuilder
+        {
+            TreeDefinition definition;
+
+            TreeBuilder& category(
+                Category const&                              category,
+                std::string const&                           category_description,
+                std::function<void(CategoryBuilder&)> const& builder
+            );
+            TreeBuilder& node(
+                Node const&                              node,
+                std::string const&                       node_description,
+                std::function<void(NodeBuilder&)> const& builder
+            );
+
+            /// Extends a category of the tree, e.g. one inherited from a base tree, with
+            /// additional nodes and methods.
+            TreeBuilder& extend(
+                Category const&                              category,
+                std::function<void(CategoryBuilder&)> const& builder
+            );
+        };
+
         explicit(false) Definition(TreeBuilder const& builder);
 
-        static TreeBuilder create(
-            std::source_location const& location = std::source_location::current()
-        );
+        /// Creates a builder for a new, empty tree.
+        /// \param tree_name The name of the tree, which determines the output directory and namespace.
+        static TreeBuilder create(std::string const& tree_name);
+
+        /// Creates a builder for a new tree that inherits all nodes and categories of a base tree.
+        /// \param tree_name The name of the tree, which determines the output directory and namespace.
+        /// \param base The tree to inherit from. Must be fully defined.
+        static TreeBuilder create(std::string const& tree_name, Definition const& base);
 
         void generate(std::filesystem::path const& output_root) const override;
 
       private:
-        std::string           name_;
+        TreeDefinition        tree_;
         std::filesystem::path directory_;
-
-        TreeBuilder builder_;
     };
 
     NLOHMANN_JSON_SERIALIZE_ENUM(

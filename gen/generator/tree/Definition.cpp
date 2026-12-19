@@ -1,22 +1,18 @@
 #include "Definition.h"
 
-#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <functional>
-#include <iterator>
-#include <optional>
 #include <ostream>
-#include <set>
 #include <stdexcept>
 #include <string>
-#include <type_traits>
 #include <utility>
-#include <variant>
 #include <vector>
 
 #include "Emitter.h"
+#include "Extensions.h"
 #include "Model.h"
+#include "Validation.h"
 
 namespace
 {
@@ -36,208 +32,6 @@ namespace
 
         emit(output_file);
     }
-
-    /// A type that is defined more than once in a tree.
-    struct MultipleDefinition
-    {
-        std::string type_name;
-    };
-
-    /// A member whose type is neither defined in the tree nor external.
-    struct UndefinedType
-    {
-        std::string node_name;
-        std::string member_name;
-        std::string type_name;
-    };
-
-    using TypeIssue = std::variant<MultipleDefinition, UndefinedType>;
-
-    /// Gets all types that are defined in the tree, in definition order.
-    std::vector<tree::Definition::Type> getDefinedTypes(
-        tree::Definition::TreeBuilder const& builder
-    )
-    {
-        std::vector<tree::Definition::Type> types;
-
-        for (auto const& node : builder.nodes)
-        {
-            types.push_back(node.node);
-        }
-
-        for (auto const& category : builder.categories)
-        {
-            types.push_back(category.category);
-
-            for (auto const& node : category.nodes)
-            {
-                types.push_back(node.node);
-            }
-        }
-
-        return types;
-    }
-
-    /// Gets all nodes of the tree, both top-level and within categories.
-    std::vector<tree::Definition::NodeBuilder const*> getNodes(
-        tree::Definition::TreeBuilder const& builder
-    )
-    {
-        std::vector<tree::Definition::NodeBuilder const*> nodes;
-
-        for (auto const& node : builder.nodes)
-        {
-            nodes.push_back(&node);
-        }
-
-        for (auto const& category : builder.categories)
-        {
-            for (auto const& node : category.nodes)
-            {
-                nodes.push_back(&node);
-            }
-        }
-
-        return nodes;
-    }
-
-    /// Gets the type of a member, or nothing if the member is an attribute.
-    std::optional<tree::Definition::Type> getMemberType(
-        tree::Definition::MemberDefinition const& member
-    )
-    {
-        return std::visit(
-            []<typename DefinitionType>(DefinitionType const& definition)
-                -> std::optional<tree::Definition::Type> {
-                if constexpr (
-                    std::is_same_v<DefinitionType, tree::Definition::AttributeDefinition>
-                )
-                {
-                    return std::nullopt;
-                }
-                else
-                {
-                    return definition.type;
-                }
-            },
-            member
-        );
-    }
-
-    /// Gets the name of a member.
-    std::string getMemberName(tree::Definition::MemberDefinition const& member)
-    {
-        return std::visit([](auto const& definition) { return definition.name; }, member);
-    }
-
-    /// Finds all types that are defined more than once, each reported once.
-    std::vector<TypeIssue> findMultipleDefinitions(
-        tree::Definition::TreeBuilder const& builder
-    )
-    {
-        std::set<std::string> defined_names;
-        std::set<std::string> multiply_defined_names;
-
-        for (tree::Definition::Type const& type : getDefinedTypes(builder))
-        {
-            auto const [_, is_first_definition] = defined_names.emplace(type.name);
-            if (!is_first_definition)
-            {
-                multiply_defined_names.emplace(type.name);
-            }
-        }
-
-        std::vector<TypeIssue> issues;
-
-        for (std::string const& type_name : multiply_defined_names)
-        {
-            issues.emplace_back(MultipleDefinition {.type_name = type_name});
-        }
-
-        return issues;
-    }
-
-    /// Finds all members whose type is neither defined in the tree nor external.
-    std::vector<TypeIssue> findUndefinedTypes(
-        tree::Definition::TreeBuilder const& builder
-    )
-    {
-        std::vector<TypeIssue> issues;
-
-        std::set<std::string> defined_names;
-        for (tree::Definition::Type const& type : getDefinedTypes(builder))
-        {
-            defined_names.emplace(type.name);
-        }
-
-        for (tree::Definition::NodeBuilder const* node : getNodes(builder))
-        {
-            for (tree::Definition::MemberDefinition const& member : node->members)
-            {
-                std::optional<tree::Definition::Type> const type = getMemberType(member);
-                if (!type.has_value() || type->is_external) continue;
-
-                std::string type_name(type->name);
-                if (defined_names.contains(type_name)) continue;
-
-                issues.emplace_back(
-                    UndefinedType {
-                        .node_name   = std::string(node->node.name),
-                        .member_name = getMemberName(member),
-                        .type_name   = std::move(type_name)
-                    }
-                );
-            }
-        }
-
-        return issues;
-    }
-
-    /// Finds all issues with the types of a tree.
-    std::vector<TypeIssue> findTypeIssues(tree::Definition::TreeBuilder const& builder)
-    {
-        std::vector<TypeIssue> issues = findMultipleDefinitions(builder);
-        std::ranges::move(findUndefinedTypes(builder), std::back_inserter(issues));
-
-        return issues;
-    }
-
-    /// Describes a single type issue.
-    std::string describeTypeIssue(TypeIssue const& issue)
-    {
-        return std::visit(
-            []<typename IssueType>(IssueType const& concrete_issue) -> std::string {
-                if constexpr (std::is_same_v<IssueType, MultipleDefinition>)
-                {
-                    return "Type '" + concrete_issue.type_name
-                         + "' is defined multiple times";
-                }
-                else
-                {
-                    return "Member '" + concrete_issue.member_name + "' of node '"
-                         + concrete_issue.node_name + "' uses type '"
-                         + concrete_issue.type_name + "', which is not defined";
-                }
-            },
-            issue
-        );
-    }
-
-    /// Describes all type issues of a tree in a single message.
-    std::string describeTypeIssues(
-        std::string const&            tree_name,
-        std::vector<TypeIssue> const& issues
-    )
-    {
-        std::string message = "Invalid tree '" + tree_name + "':";
-
-        for (TypeIssue const& issue : issues)
-        {
-            message += "\n  " + describeTypeIssue(issue);
-        }
-
-        return message;
-    }
 }
 
 namespace tree
@@ -249,13 +43,12 @@ namespace tree
     )
     {
         CategoryBuilder category_builder {
-            .category    = category,
-            .description = category_description
+            .definition = {.category = category, .description = category_description}
         };
 
         builder(category_builder);
 
-        categories.emplace_back(std::move(category_builder));
+        definition.categories.emplace_back(std::move(category_builder.definition));
 
         return *this;
     }
@@ -266,11 +59,27 @@ namespace tree
         std::function<void(NodeBuilder&)> const& builder
     )
     {
-        NodeBuilder node_builder {.node = node, .description = node_description};
+        NodeBuilder node_builder {
+            .definition = {.node = node, .description = node_description}
+        };
 
         builder(node_builder);
 
-        nodes.emplace_back(std::move(node_builder));
+        definition.nodes.emplace_back(std::move(node_builder.definition));
+
+        return *this;
+    }
+
+    Definition::TreeBuilder& Definition::TreeBuilder::extend(
+        Category const&                              category,
+        std::function<void(CategoryBuilder&)> const& builder
+    )
+    {
+        CategoryBuilder extension_builder {.definition = {.category = category}};
+
+        builder(extension_builder);
+
+        definition.extensions.emplace_back(std::move(extension_builder.definition));
 
         return *this;
     }
@@ -281,11 +90,13 @@ namespace tree
         std::function<void(NodeBuilder&)> const& builder
     )
     {
-        NodeBuilder node_builder {.node = node, .description = node_description};
+        NodeBuilder node_builder {
+            .definition = {.node = node, .description = node_description}
+        };
 
         builder(node_builder);
 
-        nodes.emplace_back(std::move(node_builder));
+        definition.nodes.emplace_back(std::move(node_builder.definition));
 
         return *this;
     }
@@ -295,7 +106,9 @@ namespace tree
         bool const         is_pure_virtual
     )
     {
-        methods.push_back({.signature = signature, .is_pure_virtual = is_pure_virtual});
+        definition.methods.push_back(
+            {.signature = signature, .is_pure_virtual = is_pure_virtual}
+        );
 
         return *this;
     }
@@ -306,7 +119,7 @@ namespace tree
         Multiplicity const  multiplicity
     )
     {
-        members.emplace_back(
+        definition.members.emplace_back(
             AttributeDefinition {
                 .type         = attribute_type,
                 .name         = attribute_name,
@@ -324,7 +137,7 @@ namespace tree
         bool const         shared
     )
     {
-        members.emplace_back(
+        definition.members.emplace_back(
             OwnedMemberDefinition {
                 .type         = owned_type,
                 .name         = owned_name,
@@ -353,7 +166,7 @@ namespace tree
         bool const         is_const
     )
     {
-        members.emplace_back(
+        definition.members.emplace_back(
             ReferenceMemberDefinition {
                 .type         = reference_type,
                 .name         = reference_name,
@@ -367,7 +180,7 @@ namespace tree
 
     Definition::NodeBuilder& Definition::NodeBuilder::method(std::string const& signature)
     {
-        methods.push_back({.signature = signature, .is_pure_virtual = false});
+        definition.methods.push_back({.signature = signature, .is_pure_virtual = false});
 
         return *this;
     }
@@ -376,47 +189,56 @@ namespace tree
         std::string const& expression
     )
     {
-        brief_summary = BriefSummaryFromExpression {.expression = expression};
+        definition.brief_summary = BriefSummaryFromExpression {.expression = expression};
 
         return *this;
     }
 
     Definition::NodeBuilder& Definition::NodeBuilder::briefSummaryFromContext()
     {
-        brief_summary = BriefSummaryFromContext {};
+        definition.brief_summary = BriefSummaryFromContext {};
 
         return *this;
     }
 
     Definition::NodeBuilder& Definition::NodeBuilder::briefSummaryFromFullSummary()
     {
-        brief_summary = BriefSummaryFromFullSummary {};
+        definition.brief_summary = BriefSummaryFromFullSummary {};
 
         return *this;
     }
 
-    Definition::Definition(TreeBuilder const& builder) : builder_(builder)
-    {
-        std::filesystem::path const source_file = builder.location.file_name();
+    Definition::Definition(TreeBuilder const& builder)
+        : tree_(builder.definition),
+          directory_(std::filesystem::path("ance") / tree_.name)
+    {}
 
-        name_      = source_file.stem().string();
-        directory_ = std::filesystem::path("ance") / name_;
+    Definition::TreeBuilder Definition::create(std::string const& tree_name)
+    {
+        return {.definition = {.name = tree_name}};
     }
 
-    Definition::TreeBuilder Definition::create(std::source_location const& location)
+    Definition::TreeBuilder Definition::create(
+        std::string const& tree_name,
+        Definition const&  base
+    )
     {
-        return {.location = location};
+        TreeBuilder builder {.definition = base.tree_};
+
+        builder.definition.name = tree_name;
+
+        return builder;
     }
 
     void Definition::generate(std::filesystem::path const& output_root) const
     {
-        std::vector<TypeIssue> const type_issues = findTypeIssues(builder_);
+        std::vector<TypeIssue> const type_issues = findTypeIssues(tree_);
         if (!type_issues.empty())
         {
-            throw std::invalid_argument(describeTypeIssues(name_, type_issues));
+            throw std::invalid_argument(describeTypeIssues(tree_.name, type_issues));
         }
 
-        Model const model = buildModel(builder_, name_);
+        Model const model = buildModel(applyExtensions(tree_));
 
         std::filesystem::path const output_directory = output_root / directory_;
         std::filesystem::create_directories(output_directory);

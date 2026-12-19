@@ -9,13 +9,13 @@ namespace ance
 {
     // 'if' can also be used as an expression, which returns the value of the taken branch.
     // Unlike in an 'if' statement, the 'else' branch is mandatory for the expression, as
-    // an expression must always return a value. The expression form is expanded to a
+    // an expression must always return a value. The expression form is reduced to a
     // block containing an 'if' statement. As such, for the following 'if' expression...
     //
     // ```ance
     // if CONDITION then THEN else ELSE
     // ```
-    // ...the equivalent expansion is:
+    // ...the equivalent reduction is:
     //
     // ```ance
     // {

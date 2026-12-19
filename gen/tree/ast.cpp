@@ -17,47 +17,47 @@ namespace
     constexpr tree::Definition::Node     ErrorStatement {"ErrorStatement"};
     constexpr tree::Definition::Node     Block {"Block"};
     constexpr tree::Definition::Node     Independent {"Independent"};
-    constexpr tree::Definition::Node     Bind {"Bind"};
     constexpr tree::Definition::Node     Assignment {"Assignment"};
     constexpr tree::Definition::Node     If {"If"};
     constexpr tree::Definition::Node     Loop {"Loop"};
     constexpr tree::Definition::Node     Break {"Break"};
     constexpr tree::Definition::Node     Continue {"Continue"};
-    constexpr tree::Definition::Node     Return {"Return"};
-    constexpr tree::Definition::Node     While {"While"};
     constexpr tree::Definition::Node     Match {"Match"};
+    constexpr tree::Definition::Node     Return {"Return"};
+    constexpr tree::Definition::Node     Bind {"Bind"};
     constexpr tree::Definition::Node     Erase {"Erase"};
     constexpr tree::Definition::Node     Assert {"Assert"};
+    constexpr tree::Definition::Node     While {"While"};
 
     constexpr tree::Definition::Category Expression {"Expression"};
     constexpr tree::Definition::Node     ErrorExpression {"ErrorExpression"};
-    constexpr tree::Definition::Node     And {"And"};
-    constexpr tree::Definition::Node     Or {"Or"};
+    constexpr tree::Definition::Node     Intrinsic {"Intrinsic"};
+    constexpr tree::Definition::Node     BlockExpression {"BlockExpression"};
+    constexpr tree::Definition::Node     Parenthesis {"Parenthesis"};
     constexpr tree::Definition::Node     Call {"Call"};
     constexpr tree::Definition::Node     Subscript {"Subscript"};
     constexpr tree::Definition::Node     Lambda {"Lambda"};
-    constexpr tree::Definition::Node     ExpressionLambda {"ExpressionLambda"};
     constexpr tree::Definition::Node     Access {"Access"};
     constexpr tree::Definition::Node     UnitLiteral {"UnitLiteral"};
     constexpr tree::Definition::Node     SizeLiteral {"SizeLiteral"};
     constexpr tree::Definition::Node     FloatingPointLiteral {"FloatingPointLiteral"};
     constexpr tree::Definition::Node     StringLiteral {"StringLiteral"};
     constexpr tree::Definition::Node     BoolLiteral {"BoolLiteral"};
-    constexpr tree::Definition::Node     Intrinsic {"Intrinsic"};
+    constexpr tree::Definition::Node     Here {"Here"};
+    constexpr tree::Definition::Node     UnaryOperation {"UnaryOperation"};
+    constexpr tree::Definition::Node     BinaryOperation {"BinaryOperation"};
     constexpr tree::Definition::Node     TypeOf {"TypeOf"};
     constexpr tree::Definition::Node     ArrayTypeConstructor {"ArrayTypeConstructor"};
     constexpr tree::Definition::Node     ArrayConstructor {"ArrayConstructor"};
-    constexpr tree::Definition::Node     BlockExpression {"BlockExpression"};
-    constexpr tree::Definition::Node     Parenthesis {"Parenthesis"};
-    constexpr tree::Definition::Node     Here {"Here"};
+    constexpr tree::Definition::Node     And {"And"};
+    constexpr tree::Definition::Node     Or {"Or"};
+    constexpr tree::Definition::Node     ExpressionLambda {"ExpressionLambda"};
     constexpr tree::Definition::Node     IfExpression {"IfExpression"};
     constexpr tree::Definition::Node     MatchExpression {"MatchExpression"};
-    constexpr tree::Definition::Node     UnaryOperation {"UnaryOperation"};
-    constexpr tree::Definition::Node     BinaryOperation {"BinaryOperation"};
 }
 
-[[maybe_unused]] static tree::Definition ast =
-    tree::Definition::create()
+static tree::Definition rst =
+    tree::Definition::create("rst")
         .node(
             File,
             "Represents a source file creating an unordered scope. Note that actual "
@@ -89,24 +89,6 @@ namespace
                 node.owned(Statement, "body");
             }
         )
-        .node(
-            MatchExpressionCase,
-            "A case of a match expression. Has a set of patterns, or no patterns if "
-            "it is the default case.",
-            [](auto& node) {
-                node.owned(
-                    Expression,
-                    "patterns",
-                    tree::Definition::Multiplicity::ZERO_OR_MORE
-                );
-                // todo: make default a pattern with an actual node, then no special field is needed
-                node.attribute(
-                    tree::Definition::AttributeType::LOCATION,
-                    "default_pattern_location"
-                );
-                node.owned(Expression, "result");
-            }
-        )
         // todo: make this a node, make it visitable, use that in visitors
         .node(
             Parameter,
@@ -121,16 +103,21 @@ namespace
             "Declarations are nodes that introduce named entities and are used in "
             "unordered scopes.",
             [](auto& category) {
+                category.method(
+                    "[[nodiscard]] virtual std::string displayName() const",
+                    true
+                );
+
                 category
-                    .node(
-                        ErrorDeclaration,
-                        "A declaration that could not be parsed correctly.",
-                        [](auto&) {}
-                    )
                     .node(
                         RunnableDeclaration,
                         "Declares a statement to be run in an unordered scope.",
-                        [](auto& node) { node.owned(Statement, "body"); }
+                        [](auto& node) {
+                            node.owned(Statement, "body");
+                            node.method(
+                                "[[nodiscard]] std::string displayName() const override"
+                            );
+                        }
                     )
                     .node(
                         NameDeclaration,
@@ -158,35 +145,9 @@ namespace
                                 "value",
                                 tree::Definition::Multiplicity::ZERO_OR_ONE
                             );
-                        }
-                    )
-                    .node(
-                        FunctionDeclaration,
-                        "A function declaration in an unordered scope.",
-                        [](auto& node) {
-                            node.attribute(
-                                tree::Definition::AttributeType::ACCESS_MODIFIER,
-                                "access_modifier"
+                            node.method(
+                                "[[nodiscard]] std::string displayName() const override"
                             );
-                            node.attribute(
-                                tree::Definition::AttributeType::EXECUTION_MODIFIER,
-                                "execution_modifier"
-                            );
-                            node.attribute(
-                                tree::Definition::AttributeType::IDENTIFIER,
-                                "identifier"
-                            );
-                            node.owned(
-                                Parameter,
-                                "parameters",
-                                tree::Definition::Multiplicity::ZERO_OR_MORE
-                            );
-                            node.owned(
-                                Expression,
-                                "return_type",
-                                tree::Definition::Multiplicity::ZERO_OR_ONE
-                            );
-                            node.owned(Statement, "body");
                         }
                     );
             }
@@ -221,31 +182,6 @@ namespace
                         "An independent expression statement is a statement that "
                         "consists of a single expression.",
                         [](auto& node) { node.owned(Expression, "expression"); }
-                    )
-                    .node(
-                        Bind,
-                        "A bind statement binds a value to a name in a local scope as a "
-                        "variable or constant, or simply prepares the binding of a name.",
-                        [](auto& node) {
-                            node.attribute(
-                                tree::Definition::AttributeType::IDENTIFIER,
-                                "identifier"
-                            );
-                            node.attribute(
-                                tree::Definition::AttributeType::VARIABILITY_MODIFIER,
-                                "variability"
-                            );
-                            node.owned(Expression, "type");
-                            node.attribute(
-                                tree::Definition::AttributeType::ASSIGNER,
-                                "assigner"
-                            );
-                            node.owned(
-                                Expression,
-                                "value",
-                                tree::Definition::Multiplicity::ZERO_OR_ONE
-                            );
-                        }
                     )
                     .node(
                         Assignment,
@@ -289,25 +225,6 @@ namespace
                         [](auto&) {}
                     )
                     .node(
-                        Return,
-                        "Returns from the current runnable, optionally with a value.",
-                        [](auto& node) {
-                            node.owned(
-                                Expression,
-                                "value",
-                                tree::Definition::Multiplicity::ZERO_OR_ONE
-                            );
-                        }
-                    )
-                    .node(
-                        While,
-                        "Loops as long as the condition is true.",
-                        [](auto& node) {
-                            node.owned(Expression, "condition");
-                            node.owned(Statement, "body");
-                        }
-                    )
-                    .node(
                         Match,
                         "Matches an expression against a series of patterns and executes "
                         "the code of the first matching pattern.",
@@ -321,10 +238,45 @@ namespace
                         }
                     )
                     .node(
+                        Return,
+                        "Returns from the current runnable, optionally with a value.",
+                        [](auto& node) {
+                            node.owned(
+                                Expression,
+                                "value",
+                                tree::Definition::Multiplicity::ZERO_OR_ONE
+                            );
+                        }
+                    )
+                    .node(
+                        Bind,
+                        "A bind statement binds a value to a name in a local scope as a "
+                        "variable or constant, or simply prepares the binding of a name.",
+                        [](auto& node) {
+                            node.attribute(
+                                tree::Definition::AttributeType::IDENTIFIER,
+                                "identifier"
+                            );
+                            node.attribute(
+                                tree::Definition::AttributeType::VARIABILITY_MODIFIER,
+                                "variability"
+                            );
+                            node.owned(Expression, "type");
+                            node.attribute(
+                                tree::Definition::AttributeType::ASSIGNER,
+                                "assigner"
+                            );
+                            node.owned(
+                                Expression,
+                                "value",
+                                tree::Definition::Multiplicity::ZERO_OR_ONE
+                            );
+                        }
+                    )
+                    .node(
                         Erase,
                         "Erases a variable from the current scope, making it "
-                        "inaccessible "
-                        "and causing destruction.",
+                        "inaccessible and causing destruction.",
                         [](auto& node) {
                             node.attribute(
                                 tree::Definition::AttributeType::IDENTIFIER,
@@ -350,30 +302,38 @@ namespace
                         [](auto&) {}
                     )
                     .node(
-                        And,
-                        "Logical, short-circuiting and-expression. Can be negated to "
-                        "create a nand-expression.",
+                        Intrinsic,
+                        "An expression that calls an intrinsic by name.",
                         [](auto& node) {
-                            node.owned(Expression, "left");
-                            node.attribute(
-                                tree::Definition::AttributeType::BOOL,
-                                "negated"
+                            node.owned(Expression, "name");
+                            node.owned(
+                                Expression,
+                                "arguments",
+                                tree::Definition::Multiplicity::ZERO_OR_MORE
                             );
-                            node.owned(Expression, "right");
                         }
                     )
                     .node(
-                        Or,
-                        "Logical, short-circuiting or-expression. Can be negated to "
-                        "create a nor-expression.",
+                        BlockExpression,
+                        "An expression that combines a sequence of statements with a "
+                        "final expression inside an ordered scope.",
                         [](auto& node) {
-                            node.owned(Expression, "left");
-                            node.attribute(
-                                tree::Definition::AttributeType::BOOL,
-                                "negated"
+                            node.owned(
+                                Statement,
+                                "statements",
+                                tree::Definition::Multiplicity::ZERO_OR_MORE
                             );
-                            node.owned(Expression, "right");
+                            node.owned(
+                                Expression,
+                                "result",
+                                tree::Definition::Multiplicity::ZERO_OR_ONE
+                            );
                         }
+                    )
+                    .node(
+                        Parenthesis,
+                        "An expression wrapped in parentheses.",
+                        [](auto& node) { node.owned(Expression, "contained"); }
                     )
                     .node(
                         Call,
@@ -417,29 +377,6 @@ namespace
                                 tree::Definition::Multiplicity::ZERO_OR_ONE
                             );
                             node.owned(Statement, "body");
-                        }
-                    )
-                    .node(
-                        ExpressionLambda,
-                        "A lambda expression with an expression as its body, the "
-                        "result of which is returned.",
-                        [](auto& node) {
-                            node.attribute(
-                                tree::Definition::AttributeType::IDENTIFIER,
-                                "name",
-                                tree::Definition::Multiplicity::ZERO_OR_ONE
-                            );
-                            node.owned(
-                                Parameter,
-                                "parameters",
-                                tree::Definition::Multiplicity::ZERO_OR_MORE
-                            );
-                            node.owned(
-                                Expression,
-                                "return_type",
-                                tree::Definition::Multiplicity::ZERO_OR_ONE
-                            );
-                            node.owned(Expression, "body");
                         }
                     )
                     .node(
@@ -498,15 +435,31 @@ namespace
                         }
                     )
                     .node(
-                        Intrinsic,
-                        "An expression that calls an intrinsic by name.",
+                        Here,
+                        "An expression that resolves to its own source location.",
+                        [](auto&) {}
+                    )
+                    .node(
+                        UnaryOperation,
+                        "Applies an operation to an operand.",
                         [](auto& node) {
-                            node.owned(Expression, "name");
-                            node.owned(
-                                Expression,
-                                "arguments",
-                                tree::Definition::Multiplicity::ZERO_OR_MORE
+                            node.attribute(
+                                tree::Definition::AttributeType::UNARY_OPERATOR,
+                                "op"
                             );
+                            node.owned(Expression, "operand");
+                        }
+                    )
+                    .node(
+                        BinaryOperation,
+                        "Applies a binary operation to two operands.",
+                        [](auto& node) {
+                            node.owned(Expression, "left");
+                            node.attribute(
+                                tree::Definition::AttributeType::BINARY_OPERATOR,
+                                "op"
+                            );
+                            node.owned(Expression, "right");
                         }
                     )
                     // todo: should no longer evaluate the expressions
@@ -547,80 +500,156 @@ namespace
                                 tree::Definition::Multiplicity::ZERO_OR_MORE
                             );
                         }
+                    );
+            }
+        );
+
+[[maybe_unused]] static tree::Definition ast =
+    tree::Definition::create("ast", rst)
+        .node(
+            MatchExpressionCase,
+            "A case of a match expression. Has a set of patterns, or no patterns if "
+            "it is the default case.",
+            [](auto& node) {
+                node.owned(
+                    Expression,
+                    "patterns",
+                    tree::Definition::Multiplicity::ZERO_OR_MORE
+                );
+                // todo: make default a pattern with an actual node, then no special field is needed
+                node.attribute(
+                    tree::Definition::AttributeType::LOCATION,
+                    "default_pattern_location"
+                );
+                node.owned(Expression, "result");
+            }
+        )
+        .extend(
+            Declaration,
+            [](auto& category) {
+                category
+                    .node(
+                        ErrorDeclaration,
+                        "A declaration that could not be parsed correctly.",
+                        [](auto& node) {
+                            node.method(
+                                "[[nodiscard]] std::string displayName() const override"
+                            );
+                        }
                     )
                     .node(
-                        BlockExpression,
-                        "An expression that combines a sequence of statements with a "
-                        "final expression inside an ordered scope.",
+                        FunctionDeclaration,
+                        "A function declaration in an unordered scope.",
                         [](auto& node) {
+                            node.attribute(
+                                tree::Definition::AttributeType::ACCESS_MODIFIER,
+                                "access_modifier"
+                            );
+                            node.attribute(
+                                tree::Definition::AttributeType::EXECUTION_MODIFIER,
+                                "execution_modifier"
+                            );
+                            node.attribute(
+                                tree::Definition::AttributeType::IDENTIFIER,
+                                "identifier"
+                            );
                             node.owned(
-                                Statement,
-                                "statements",
+                                Parameter,
+                                "parameters",
                                 tree::Definition::Multiplicity::ZERO_OR_MORE
                             );
                             node.owned(
                                 Expression,
-                                "result",
+                                "return_type",
                                 tree::Definition::Multiplicity::ZERO_OR_ONE
                             );
-                        }
-                    )
-                    .node(
-                        Parenthesis,
-                        "An expression wrapped in parentheses.",
-                        [](auto& node) { node.owned(Expression, "contained"); }
-                    )
-                    .node(
-                        Here,
-                        "An expression that resolves to its own source location.",
-                        [](auto&) {}
-                    )
-                    .node(
-                        IfExpression,
-                        "An expression that evaluates to one of two expressions based "
-                        "on a condition.",
-                        [](auto& node) {
-                            node.owned(Expression, "condition");
-                            node.owned(Expression, "then_expression");
-                            node.owned(Expression, "else_expression");
-                        }
-                    )
-                    .node(
-                        MatchExpression,
-                        "An expression that evaluates to one of several expressions "
-                        "based "
-                        "on a value.",
-                        [](auto& node) {
-                            node.owned(Expression, "value");
-                            node.owned(
-                                MatchExpressionCase,
-                                "cases",
-                                tree::Definition::Multiplicity::ZERO_OR_MORE
+                            node.owned(Statement, "body");
+                            node.method(
+                                "[[nodiscard]] std::string displayName() const override"
                             );
-                        }
-                    )
-                    .node(
-                        UnaryOperation,
-                        "Applies an operation to an operand.",
-                        [](auto& node) {
-                            node.attribute(
-                                tree::Definition::AttributeType::UNARY_OPERATOR,
-                                "op"
-                            );
-                            node.owned(Expression, "operand");
-                        }
-                    )
-                    .node(
-                        BinaryOperation,
-                        "Applies a binary operation to two operands.",
-                        [](auto& node) {
-                            node.owned(Expression, "left");
-                            node.attribute(
-                                tree::Definition::AttributeType::BINARY_OPERATOR,
-                                "op"
-                            );
-                            node.owned(Expression, "right");
                         }
                     );
             }
-        );
+        )
+        .extend(
+            Statement,
+            [](auto& category) {
+                category.node(
+                    While,
+                    "Loops as long as the condition is true.",
+                    [](auto& node) {
+                        node.owned(Expression, "condition");
+                        node.owned(Statement, "body");
+                    }
+                );
+            }
+        )
+        .extend(Expression, [](auto& category) {
+            category
+                .node(
+                    And,
+                    "Logical, short-circuiting and-expression. Can be negated to "
+                    "create a nand-expression.",
+                    [](auto& node) {
+                        node.owned(Expression, "left");
+                        node.attribute(tree::Definition::AttributeType::BOOL, "negated");
+                        node.owned(Expression, "right");
+                    }
+                )
+                .node(
+                    Or,
+                    "Logical, short-circuiting or-expression. Can be negated to "
+                    "create a nor-expression.",
+                    [](auto& node) {
+                        node.owned(Expression, "left");
+                        node.attribute(tree::Definition::AttributeType::BOOL, "negated");
+                        node.owned(Expression, "right");
+                    }
+                )
+                .node(
+                    ExpressionLambda,
+                    "A lambda expression with an expression as its body, the "
+                    "result of which is returned.",
+                    [](auto& node) {
+                        node.attribute(
+                            tree::Definition::AttributeType::IDENTIFIER,
+                            "name",
+                            tree::Definition::Multiplicity::ZERO_OR_ONE
+                        );
+                        node.owned(
+                            Parameter,
+                            "parameters",
+                            tree::Definition::Multiplicity::ZERO_OR_MORE
+                        );
+                        node.owned(
+                            Expression,
+                            "return_type",
+                            tree::Definition::Multiplicity::ZERO_OR_ONE
+                        );
+                        node.owned(Expression, "body");
+                    }
+                )
+                .node(
+                    IfExpression,
+                    "An expression that evaluates to one of two expressions based "
+                    "on a condition.",
+                    [](auto& node) {
+                        node.owned(Expression, "condition");
+                        node.owned(Expression, "then_expression");
+                        node.owned(Expression, "else_expression");
+                    }
+                )
+                .node(
+                    MatchExpression,
+                    "An expression that evaluates to one of several expressions "
+                    "based on a value.",
+                    [](auto& node) {
+                        node.owned(Expression, "value");
+                        node.owned(
+                            MatchExpressionCase,
+                            "cases",
+                            tree::Definition::Multiplicity::ZERO_OR_MORE
+                        );
+                    }
+                );
+        });

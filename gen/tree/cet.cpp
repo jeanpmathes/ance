@@ -6,4 +6,4 @@ namespace
 }
 
 [[maybe_unused]] static tree::Definition cet =
-    tree::Definition::create().node(Unit, "A unit of compilation.", [](auto&) {});
+    tree::Definition::create("cet").node(Unit, "A unit of compilation.", [](auto&) {});

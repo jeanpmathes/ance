@@ -1,4 +1,4 @@
-#include "Expander.h"
+#include "Reducer.h"
 
 #include <variant>
 
@@ -10,9 +10,9 @@
 #include "ance/ast/Node.h"
 #include "ance/ast/Parser.h"
 #include "ance/core/Constants.h"
-#include "ance/est/Node.h"
+#include "ance/rst/Node.h"
 
-struct ance::est::Expander::Implementation
+struct ance::rst::Reducer::Implementation
 {
     explicit Implementation(
         sources::SourceTree& source_tree,
@@ -52,20 +52,20 @@ struct ance::est::Expander::Implementation
           public:
             explicit SBuilder(AST& ast) : ast_(ast) {}
 
-            void pushIndependentExpansion(ast::Expression const& expression)
+            void pushIndependentReduction(ast::Expression const& expression)
             {
                 pushStatement(
                     utility::makeOwned<Independent>(
-                        ast_.expand(expression),
+                        ast_.reduce(expression),
                         expression.location
                     )
                 );
             }
 
-            void pushExpansion(ast::Statement const& statement)
+            void pushReduction(ast::Statement const& statement)
             {
-                Statements expanded = ast_.expand(statement);
-                append(statements_, std::move(expanded));
+                Statements reduced = ast_.reduce(statement);
+                append(statements_, std::move(reduced));
             }
 
             void pushStatement(utility::Owned<Statement> statement)
@@ -170,13 +170,13 @@ struct ance::est::Expander::Implementation
                 return createAssignment(result_.value(), assigner, std::move(value));
             }
 
-            utility::Owned<Statement> createExpansionAssignmentToResult(
+            utility::Owned<Statement> createReductionAssignmentToResult(
                 core::Assigner const   assigner,
                 ast::Expression const& expression
             )
             {
                 assert(result_.hasValue());
-                return createAssignmentToResult(assigner, ast_.expand(expression));
+                return createAssignmentToResult(assigner, ast_.reduce(expression));
             }
 
             void pushStatement(utility::Owned<Statement> statement)
@@ -201,38 +201,38 @@ struct ance::est::Expander::Implementation
             utility::Optional<core::Identifier> result_;
         };
 
-        utility::Owned<File> expand(ast::File const& file)
+        utility::Owned<File> reduce(ast::File const& file)
         {
             return visit(file);
         }
 
-        utility::Owned<Declaration> expand(ast::Declaration const& declaration)
+        utility::Owned<Declaration> reduce(ast::Declaration const& declaration)
         {
             return visit(declaration);
         }
 
-        Statements expand(ast::Statement const& statement)
+        Statements reduce(ast::Statement const& statement)
         {
-            (void) reporter_; //todo: use reporter or remove from expander at some point
+            (void) reporter_; //todo: use reporter or remove from reducer at some point
 
             return visit(statement);
         }
 
-        utility::Owned<Expression> expand(ast::Expression const& expression)
+        utility::Owned<Expression> reduce(ast::Expression const& expression)
         {
             return visit(expression);
         }
 
-        utility::Owned<MatchCase> expand(ast::MatchCase const& match_case)
+        utility::Owned<MatchCase> reduce(ast::MatchCase const& match_case)
         {
             return visit(match_case);
         }
 
-        [[nodiscard]] utility::Owned<Parameter> expand(ast::Parameter const& parameter)
+        [[nodiscard]] utility::Owned<Parameter> reduce(ast::Parameter const& parameter)
         {
             return utility::makeOwned<Parameter>(
                 parameter.identifier,
-                expand(*parameter.type),
+                reduce(*parameter.type),
                 parameter.location
             );
         }
@@ -248,13 +248,13 @@ struct ance::est::Expander::Implementation
             utility::List<utility::Owned<Parameter>> parameters;
             for (auto const& parameter : ast_parameters)
             {
-                parameters.push_back(expand(*parameter));
+                parameters.push_back(reduce(*parameter));
             }
 
             utility::Optional<utility::Owned<Expression>> return_type;
             if (ast_return_type.hasValue())
             {
-                return_type = expand(**ast_return_type);
+                return_type = reduce(**ast_return_type);
             }
 
             return utility::makeOwned<Lambda>(
@@ -311,7 +311,7 @@ struct ance::est::Expander::Implementation
         {
             if (!reporter_.isTraceEnabled()) return;
 
-            reporter_.trace(diagnostics::ExpandNode, node.location)
+            reporter_.trace(diagnostics::ReduceNode, node.location)
                 << "visit " << summarize(node);
         }
 
@@ -346,7 +346,7 @@ struct ance::est::Expander::Implementation
 
             for (auto const& declaration : file.declarations)
             {
-                declarations.emplace_back(expand(*declaration));
+                declarations.emplace_back(reduce(*declaration));
             }
 
             return utility::makeOwned<File>(std::move(declarations), file.location);
@@ -365,7 +365,7 @@ struct ance::est::Expander::Implementation
         ) override
         {
             return utility::makeOwned<RunnableDeclaration>(
-                wrap(expand(*runnable.body)),
+                wrap(reduce(*runnable.body)),
                 runnable.location
             );
         }
@@ -374,12 +374,12 @@ struct ance::est::Expander::Implementation
             ast::NameDeclaration const& variable_declaration
         ) override
         {
-            utility::Owned<Expression> type = expand(*variable_declaration.type);
+            utility::Owned<Expression> type = reduce(*variable_declaration.type);
 
             utility::Optional<utility::Owned<Expression>> value = std::nullopt;
             if (variable_declaration.value.hasValue())
             {
-                value = expand(**variable_declaration.value);
+                value = reduce(**variable_declaration.value);
             }
 
             return utility::makeOwned<NameDeclaration>(
@@ -406,7 +406,7 @@ struct ance::est::Expander::Implementation
             );
 
             SBuilder body_builder(*this);
-            body_builder.pushExpansion(*function_declaration.body);
+            body_builder.pushReduction(*function_declaration.body);
 
             utility::Owned<Expression> function_value = createLambda(
                 function_declaration.identifier,
@@ -440,7 +440,7 @@ struct ance::est::Expander::Implementation
 
             for (auto& statement : block.statements)
             {
-                builder.pushExpansion(*statement);
+                builder.pushReduction(*statement);
             }
 
             return toStatements(
@@ -452,7 +452,7 @@ struct ance::est::Expander::Implementation
         {
             SBuilder builder(*this);
 
-            builder.pushIndependentExpansion(*independent.expression);
+            builder.pushIndependentReduction(*independent.expression);
 
             return builder.take();
         }
@@ -461,12 +461,12 @@ struct ance::est::Expander::Implementation
         {
             SBuilder builder(*this);
 
-            utility::Owned<Expression> type = expand(*bind.type);
+            utility::Owned<Expression> type = reduce(*bind.type);
 
             utility::Optional<utility::Owned<Expression>> value = std::nullopt;
             if (bind.value.hasValue())
             {
-                value = expand(**bind.value);
+                value = reduce(**bind.value);
             }
 
             builder.pushStatement(
@@ -487,8 +487,8 @@ struct ance::est::Expander::Implementation
         {
             SBuilder builder(*this);
 
-            utility::Owned<Expression> assignee = expand(*assignment.assignee);
-            utility::Owned<Expression> value    = expand(*assignment.value);
+            utility::Owned<Expression> assignee = reduce(*assignment.assignee);
+            utility::Owned<Expression> value    = reduce(*assignment.value);
 
             builder.pushStatement(
                 utility::makeOwned<Assignment>(
@@ -506,14 +506,14 @@ struct ance::est::Expander::Implementation
         {
             SBuilder builder(*this);
 
-            utility::Owned<Expression> condition = expand(*if_statement.condition);
+            utility::Owned<Expression> condition = reduce(*if_statement.condition);
 
-            utility::Owned<Statement> true_part = wrap(expand(*if_statement.true_part));
+            utility::Owned<Statement> true_part = wrap(reduce(*if_statement.true_part));
 
             utility::Optional<utility::Owned<Statement>> false_part;
             if (if_statement.false_part.hasValue())
             {
-                false_part = wrap(expand(**if_statement.false_part));
+                false_part = wrap(reduce(**if_statement.false_part));
             }
 
             builder.pushStatement(
@@ -531,7 +531,7 @@ struct ance::est::Expander::Implementation
         Statements doVisit(ast::Loop const& loop) override
         {
             return toStatements(
-                utility::makeOwned<Loop>(wrap(expand(*loop.body)), loop.location)
+                utility::makeOwned<Loop>(wrap(reduce(*loop.body)), loop.location)
             );
         }
 
@@ -555,7 +555,7 @@ struct ance::est::Expander::Implementation
 
             if (return_statement.value.hasValue())
             {
-                return_value = expand(**return_statement.value);
+                return_value = reduce(**return_statement.value);
 
                 if (dynamic_cast<ast::UnitLiteral const*>(return_statement.value->get()))
                 {
@@ -585,7 +585,7 @@ struct ance::est::Expander::Implementation
         {
             SBuilder builder(*this);
 
-            utility::Owned<Expression> condition = expand(*while_statement.condition);
+            utility::Owned<Expression> condition = reduce(*while_statement.condition);
 
             builder.pushStatement(
                 utility::makeOwned<If>(
@@ -600,7 +600,7 @@ struct ance::est::Expander::Implementation
                 )
             );
 
-            builder.pushExpansion(*while_statement.body);
+            builder.pushReduction(*while_statement.body);
 
             return toStatements(
                 utility::makeOwned<Loop>(wrap(builder.take()), while_statement.location)
@@ -611,12 +611,12 @@ struct ance::est::Expander::Implementation
         {
             SBuilder builder(*this);
 
-            utility::Owned<Expression> value = expand(*match_statement.value);
+            utility::Owned<Expression> value = reduce(*match_statement.value);
 
             utility::List<utility::Owned<MatchCase>> cases;
             for (auto& match_case : match_statement.cases)
             {
-                cases.emplace_back(expand(*match_case));
+                cases.emplace_back(reduce(*match_case));
             }
 
             builder.pushStatement(
@@ -640,7 +640,7 @@ struct ance::est::Expander::Implementation
         Statements doVisit(ast::Assert const& assert) override
         {
             return toStatements(
-                utility::makeOwned<Assert>(expand(*assert.condition), assert.location)
+                utility::makeOwned<Assert>(reduce(*assert.condition), assert.location)
             );
         }
 
@@ -664,13 +664,13 @@ struct ance::est::Expander::Implementation
                 ),
                 core::VariabilityModifier::VARIABLE,
                 core::Assigner::COPY_ASSIGNMENT,
-                expand(*and_expression.left)
+                reduce(*and_expression.left)
             );
 
             builder.pushStatement(
                 utility::makeOwned<If>(
                     builder.createAccessToResult(),
-                    builder.createExpansionAssignmentToResult(
+                    builder.createReductionAssignmentToResult(
                         core::Assigner::COPY_ASSIGNMENT,
                         *and_expression.right
                     ),
@@ -706,7 +706,7 @@ struct ance::est::Expander::Implementation
                 ),
                 core::VariabilityModifier::VARIABLE,
                 core::Assigner::COPY_ASSIGNMENT,
-                expand(*or_expression.left)
+                reduce(*or_expression.left)
             );
 
             builder.pushStatement(
@@ -716,7 +716,7 @@ struct ance::est::Expander::Implementation
                         builder.createAccessToResult(),
                         or_expression.location
                     ),
-                    builder.createExpansionAssignmentToResult(
+                    builder.createReductionAssignmentToResult(
                         core::Assigner::COPY_ASSIGNMENT,
                         *or_expression.right
                     ),
@@ -741,12 +741,12 @@ struct ance::est::Expander::Implementation
 
         utility::Owned<Expression> doVisit(ast::Call const& call) override
         {
-            utility::Owned<Expression> callee = expand(*call.callee);
+            utility::Owned<Expression> callee = reduce(*call.callee);
 
             utility::List<utility::Owned<Expression>> arguments;
             for (auto& argument : call.arguments)
             {
-                arguments.emplace_back(expand(*argument));
+                arguments.emplace_back(reduce(*argument));
             }
 
             return utility::makeOwned<Call>(
@@ -759,8 +759,8 @@ struct ance::est::Expander::Implementation
         utility::Owned<Expression> doVisit(ast::Subscript const& subscript) override
         {
             return utility::makeOwned<Subscript>(
-                expand(*subscript.indexed),
-                expand(*subscript.index),
+                reduce(*subscript.indexed),
+                reduce(*subscript.index),
                 subscript.location
             );
         }
@@ -768,7 +768,7 @@ struct ance::est::Expander::Implementation
         utility::Owned<Expression> doVisit(ast::Lambda const& lambda) override
         {
             SBuilder body_builder(*this);
-            body_builder.pushExpansion(*lambda.body);
+            body_builder.pushReduction(*lambda.body);
 
             return createLambda(
                 lambda.name,
@@ -785,7 +785,7 @@ struct ance::est::Expander::Implementation
         {
             utility::Owned<Statement> body = wrap(toStatements(
                 utility::makeOwned<Return>(
-                    expand(*expression_lambda.body),
+                    reduce(*expression_lambda.body),
                     expression_lambda.location
                 )
             ));
@@ -803,12 +803,12 @@ struct ance::est::Expander::Implementation
             ast::Intrinsic const& intrinsic_expression
         ) override
         {
-            utility::Owned<Expression> name = expand(*intrinsic_expression.name);
+            utility::Owned<Expression> name = reduce(*intrinsic_expression.name);
 
             utility::List<utility::Owned<Expression>> arguments;
             for (auto& argument : intrinsic_expression.arguments)
             {
-                arguments.emplace_back(expand(*argument));
+                arguments.emplace_back(reduce(*argument));
             }
 
             return utility::makeOwned<Intrinsic>(
@@ -826,13 +826,13 @@ struct ance::est::Expander::Implementation
 
             for (auto& statement : block_expression.statements)
             {
-                builder.pushExpansion(*statement);
+                builder.pushReduction(*statement);
             }
 
             utility::Optional<utility::Owned<Expression>> result;
             if (block_expression.result.hasValue())
             {
-                result = expand(**block_expression.result);
+                result = reduce(**block_expression.result);
             }
 
             return utility::makeOwned<BlockExpression>(
@@ -845,7 +845,7 @@ struct ance::est::Expander::Implementation
         utility::Owned<Expression> doVisit(ast::Parenthesis const& parenthesis) override
         {
             return utility::makeOwned<Parenthesis>(
-                expand(*parenthesis.contained),
+                reduce(*parenthesis.contained),
                 parenthesis.location
             );
         }
@@ -909,8 +909,8 @@ struct ance::est::Expander::Implementation
             EBuilder builder(*this, if_expression.location);
 
             utility::List<utility::Owned<Expression>> typeof_parameters;
-            typeof_parameters.push_back(expand(*if_expression.then_expression));
-            typeof_parameters.push_back(expand(*if_expression.else_expression));
+            typeof_parameters.push_back(reduce(*if_expression.then_expression));
+            typeof_parameters.push_back(reduce(*if_expression.else_expression));
             utility::Owned<Expression> common_type = utility::makeOwned<TypeOf>(
                 std::move(typeof_parameters),
                 if_expression.location
@@ -925,18 +925,18 @@ struct ance::est::Expander::Implementation
             );
 
             utility::Owned<Statement> then_part =
-                builder.createExpansionAssignmentToResult(
+                builder.createReductionAssignmentToResult(
                     core::Assigner::COPY_ASSIGNMENT,
                     *if_expression.then_expression
                 );
-            utility::Optional else_part = builder.createExpansionAssignmentToResult(
+            utility::Optional else_part = builder.createReductionAssignmentToResult(
                 core::Assigner::COPY_ASSIGNMENT,
                 *if_expression.else_expression
             );
 
             builder.pushStatement(
                 utility::makeOwned<If>(
-                    expand(*if_expression.condition),
+                    reduce(*if_expression.condition),
                     std::move(then_part),
                     std::move(else_part.value()),
                     if_expression.location
@@ -955,7 +955,7 @@ struct ance::est::Expander::Implementation
             utility::List<utility::Owned<Expression>> typeof_parameters;
             for (auto const& match_case : match_expression.cases)
             {
-                typeof_parameters.push_back(expand(*match_case->result));
+                typeof_parameters.push_back(reduce(*match_case->result));
             }
             utility::Owned<Expression> common_type = utility::makeOwned<TypeOf>(
                 std::move(typeof_parameters),
@@ -976,11 +976,11 @@ struct ance::est::Expander::Implementation
                 utility::List<utility::Owned<Expression>> patterns;
                 for (auto& pattern : match_case->patterns)
                 {
-                    patterns.emplace_back(expand(*pattern));
+                    patterns.emplace_back(reduce(*pattern));
                 }
 
                 utility::Owned<Statement> body =
-                    builder.createExpansionAssignmentToResult(
+                    builder.createReductionAssignmentToResult(
                         core::Assigner::MOVE_ASSIGNMENT,
                         *match_case->result
                     );
@@ -996,7 +996,7 @@ struct ance::est::Expander::Implementation
 
             builder.pushStatement(
                 utility::makeOwned<Match>(
-                    expand(*match_expression.value),
+                    reduce(*match_expression.value),
                     std::move(cases),
                     match_expression.location
                 )
@@ -1011,7 +1011,7 @@ struct ance::est::Expander::Implementation
         {
             return utility::makeOwned<UnaryOperation>(
                 unary_operation.op,
-                expand(*unary_operation.operand),
+                reduce(*unary_operation.operand),
                 unary_operation.location
             );
         }
@@ -1021,9 +1021,9 @@ struct ance::est::Expander::Implementation
         ) override
         {
             return utility::makeOwned<BinaryOperation>(
-                expand(*binary_operation.left),
+                reduce(*binary_operation.left),
                 binary_operation.op,
-                expand(*binary_operation.right),
+                reduce(*binary_operation.right),
                 binary_operation.location
             );
         }
@@ -1033,7 +1033,7 @@ struct ance::est::Expander::Implementation
             utility::List<utility::Owned<Expression>> expressions;
             for (auto const& expression : type_of.expressions)
             {
-                expressions.emplace_back(expand(*expression));
+                expressions.emplace_back(reduce(*expression));
             }
 
             return utility::makeOwned<TypeOf>(std::move(expressions), type_of.location);
@@ -1044,8 +1044,8 @@ struct ance::est::Expander::Implementation
         ) override
         {
             return utility::makeOwned<ArrayTypeConstructor>(
-                expand(*array_type.element_type),
-                expand(*array_type.length),
+                reduce(*array_type.element_type),
+                reduce(*array_type.length),
                 array_type.location
             );
         }
@@ -1057,13 +1057,13 @@ struct ance::est::Expander::Implementation
             utility::Optional<utility::Owned<Expression>> element_type;
             if (array_constructor.element_type.hasValue())
             {
-                element_type = expand(**array_constructor.element_type);
+                element_type = reduce(**array_constructor.element_type);
             }
 
             utility::List<utility::Owned<Expression>> elements;
             for (auto const& element : array_constructor.elements)
             {
-                elements.emplace_back(expand(*element));
+                elements.emplace_back(reduce(*element));
             }
 
             return utility::makeOwned<ArrayConstructor>(
@@ -1078,10 +1078,10 @@ struct ance::est::Expander::Implementation
             utility::List<utility::Owned<Expression>> patterns;
             for (auto& pattern : match_case.patterns)
             {
-                patterns.emplace_back(expand(*pattern));
+                patterns.emplace_back(reduce(*pattern));
             }
 
-            utility::Owned<Statement> body = wrap(expand(*match_case.body));
+            utility::Owned<Statement> body = wrap(reduce(*match_case.body));
 
             return utility::makeOwned<MatchCase>(
                 std::move(patterns),
@@ -1109,12 +1109,12 @@ struct ance::est::Expander::Implementation
         size_t anonymous_variable_counter_ = 0;
     };
 
-    utility::Optional<utility::Owned<Statement>> expandOrderedFile(
+    utility::Optional<utility::Owned<Statement>> reduceOrderedFile(
         std::filesystem::path const& file
     ) // todo: reduce duplication with below (template)
     {
-        reporter_.trace(diagnostics::ExpandFileEnter, core::Location::nowhere())
-            << "expand ordered file enter {file='" << file.string() << "'}";
+        reporter_.trace(diagnostics::ReduceFileEnter, core::Location::nowhere())
+            << "reduce ordered file enter {file='" << file.string() << "'}";
 
         (void) source_tree_; //todo: use or remove
 
@@ -1123,108 +1123,108 @@ struct ance::est::Expander::Implementation
 
         if (!parsed.hasValue())
         {
-            reporter_.trace(diagnostics::ExpandFileExit, core::Location::nowhere())
-                << "expand ordered file exit {file='" << file.string()
+            reporter_.trace(diagnostics::ReduceFileExit, core::Location::nowhere())
+                << "reduce ordered file exit {file='" << file.string()
                 << "', status=no-parse}";
 
             return std::nullopt;
         }
 
         utility::Owned<AST> ast        = utility::makeOwned<AST>(reporter_);
-        Statements          statements = ast->expand(**parsed);
+        Statements          statements = ast->reduce(**parsed);
 
         auto block =
             utility::makeOwned<Block>(std::move(statements), parsed.value()->location);
 
-        context_.print<Printer>(*block, "est", file);
+        context_.print<Printer>(*block, "rst", file);
 
         if (reporter_.isFailed())
         {
-            reporter_.trace(diagnostics::ExpandFileExit, core::Location::nowhere())
-                << "expand ordered file exit {file='" << file.string()
+            reporter_.trace(diagnostics::ReduceFileExit, core::Location::nowhere())
+                << "reduce ordered file exit {file='" << file.string()
                 << "', status=fail}";
 
             return std::nullopt;
         }
 
-        reporter_.trace(diagnostics::ExpandFileExit, core::Location::nowhere())
-            << "expand ordered file exit {file='" << file.string() << "', status=ok}";
+        reporter_.trace(diagnostics::ReduceFileExit, core::Location::nowhere())
+            << "reduce ordered file exit {file='" << file.string() << "', status=ok}";
 
         return block;
     }
 
-    utility::Optional<utility::Owned<File>> expandUnorderedFile(
+    utility::Optional<utility::Owned<File>> reduceUnorderedFile(
         std::filesystem::path const& file
     )
     {
-        reporter_.trace(diagnostics::ExpandFileEnter, core::Location::nowhere())
-            << "expand unordered file enter {file='" << file.string() << "'}";
+        reporter_.trace(diagnostics::ReduceFileEnter, core::Location::nowhere())
+            << "reduce unordered file enter {file='" << file.string() << "'}";
 
         utility::Optional<utility::Owned<ast::File>> parsed =
             parser_.parseUnorderedFile(file);
         if (!parsed.hasValue())
         {
-            reporter_.trace(diagnostics::ExpandFileExit, core::Location::nowhere())
-                << "expand unordered file exit {file='" << file.string()
+            reporter_.trace(diagnostics::ReduceFileExit, core::Location::nowhere())
+                << "reduce unordered file exit {file='" << file.string()
                 << "', status=no-parse}";
 
             return std::nullopt;
         }
 
         utility::Owned<AST>  ast = utility::makeOwned<AST>(reporter_);
-        utility::Owned<File> est = ast->expand(**parsed);
+        utility::Owned<File> rst = ast->reduce(**parsed);
 
-        context_.print<Printer>(*est, "est", file);
+        context_.print<Printer>(*rst, "rst", file);
 
         if (reporter_.isFailed())
         {
-            reporter_.trace(diagnostics::ExpandFileExit, core::Location::nowhere())
-                << "expand unordered file exit {file='" << file.string()
+            reporter_.trace(diagnostics::ReduceFileExit, core::Location::nowhere())
+                << "reduce unordered file exit {file='" << file.string()
                 << "', status=fail}";
 
             return std::nullopt;
         }
 
-        reporter_.trace(diagnostics::ExpandFileExit, core::Location::nowhere())
-            << "expand unordered file exit {file='" << file.string() << "', status=ok}";
+        reporter_.trace(diagnostics::ReduceFileExit, core::Location::nowhere())
+            << "reduce unordered file exit {file='" << file.string() << "', status=ok}";
 
-        return est;
+        return rst;
     }
 
-    utility::Optional<utility::Owned<Declaration>> expandDeclaration(
+    utility::Optional<utility::Owned<Declaration>> reduceDeclaration(
         std::string const& code,
         std::string const& id
     )
     {
-        reporter_.trace(diagnostics::ExpandDeclarationEnter, core::Location::nowhere())
-            << "expand declaration enter {id=" << id << ", code_size=" << code.size()
+        reporter_.trace(diagnostics::ReduceDeclarationEnter, core::Location::nowhere())
+            << "reduce declaration enter {id=" << id << ", code_size=" << code.size()
             << "}";
 
         utility::Optional<utility::Owned<ast::Declaration>> parsed =
             parser_.parseDeclaration(code, id);
         if (!parsed.hasValue())
         {
-            reporter_.trace(diagnostics::ExpandDeclarationExit, core::Location::nowhere())
-                << "expand declaration exit {id=" << id << ", status=no-parse}";
+            reporter_.trace(diagnostics::ReduceDeclarationExit, core::Location::nowhere())
+                << "reduce declaration exit {id=" << id << ", status=no-parse}";
 
             return std::nullopt;
         }
 
         utility::Owned<AST>         ast         = utility::makeOwned<AST>(reporter_);
-        utility::Owned<Declaration> declaration = ast->expand(**parsed);
+        utility::Owned<Declaration> declaration = ast->reduce(**parsed);
 
-        context_.print<Printer>(*declaration, "est", std::filesystem::path("core") / id);
+        context_.print<Printer>(*declaration, "rst", std::filesystem::path("core") / id);
 
         if (reporter_.isFailed())
         {
-            reporter_.trace(diagnostics::ExpandDeclarationExit, core::Location::nowhere())
-                << "expand declaration exit {id=" << id << ", status=fail}";
+            reporter_.trace(diagnostics::ReduceDeclarationExit, core::Location::nowhere())
+                << "reduce declaration exit {id=" << id << ", status=fail}";
 
             return std::nullopt;
         }
 
-        reporter_.trace(diagnostics::ExpandDeclarationExit, core::Location::nowhere())
-            << "expand declaration exit {id=" << id << ", status=ok}";
+        reporter_.trace(diagnostics::ReduceDeclarationExit, core::Location::nowhere())
+            << "reduce declaration exit {id=" << id << ", status=ok}";
 
         return declaration;
     }
@@ -1236,7 +1236,7 @@ struct ance::est::Expander::Implementation
     core::Context&       context_;
 };
 
-ance::est::Expander::Expander(
+ance::rst::Reducer::Reducer(
     sources::SourceTree& source_tree,
     core::Reporter&      reporter,
     core::Context&       context
@@ -1244,22 +1244,22 @@ ance::est::Expander::Expander(
     : implementation_(utility::makeOwned<Implementation>(source_tree, reporter, context))
 {}
 
-ance::est::Expander::~Expander() = default;
+ance::rst::Reducer::~Reducer() = default;
 
-ance::utility::Optional<ance::utility::Owned<ance::est::Statement>> ance::est::Expander::
-    expandOrderedFile(std::filesystem::path const& file)
+ance::utility::Optional<ance::utility::Owned<ance::rst::Statement>> ance::rst::Reducer::
+    reduceOrderedFile(std::filesystem::path const& file)
 {
-    return implementation_->expandOrderedFile(file);
+    return implementation_->reduceOrderedFile(file);
 }
 
-ance::utility::Optional<ance::utility::Owned<ance::est::File>> ance::est::Expander::
-    expandUnorderedFile(std::filesystem::path const& file)
+ance::utility::Optional<ance::utility::Owned<ance::rst::File>> ance::rst::Reducer::
+    reduceUnorderedFile(std::filesystem::path const& file)
 {
-    return implementation_->expandUnorderedFile(file);
+    return implementation_->reduceUnorderedFile(file);
 }
 
-ance::utility::Optional<ance::utility::Owned<ance::est::Declaration>> ance::est::
-    Expander::expandDeclaration(std::string const& code, std::string const& id)
+ance::utility::Optional<ance::utility::Owned<ance::rst::Declaration>> ance::rst::Reducer::
+    reduceDeclaration(std::string const& code, std::string const& id)
 {
-    return implementation_->expandDeclaration(code, id);
+    return implementation_->reduceDeclaration(code, id);
 }

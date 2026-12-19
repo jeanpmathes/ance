@@ -1,17 +1,17 @@
-#ifndef ANCE_EST_PRINTER_H
-#define ANCE_EST_PRINTER_H
+#ifndef ANCE_RST_PRINTER_H
+#define ANCE_RST_PRINTER_H
 
 #include <ostream>
 
 #include "ance/utility/Owners.h"
 
-namespace ance::est
+namespace ance::rst
 {
     struct Declaration;
     struct File;
     struct Statement;
 
-    /// Prints the EST to a stream.
+    /// Prints the RST to a stream.
     class Printer
     {
       public:

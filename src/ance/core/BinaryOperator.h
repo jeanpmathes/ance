@@ -17,7 +17,7 @@ namespace ance::core
         enum Value
         {
             /// Any unspecified operator, used as a default value for error handling and such.
-            UNSPECIFIED, // todo: remove, replace with optional in AST/EST
+            UNSPECIFIED, // todo: remove, replace with optional in AST/RST
 
             /// The addition operator, adding two (numerical) values.
             ADDITION,

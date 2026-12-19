@@ -2,7 +2,7 @@
 
 #include "ance/bbt/Diagnostics.h"
 #include "ance/cet/Diagnostics.h"
-#include "ance/est/Diagnostics.h"
+#include "ance/rst/Diagnostics.h"
 
 #include "SourceTest.h"
 
@@ -64,7 +64,7 @@ public f ()
 
                 .expected_compilation = test::Compilation::SUCCESS,
                 .expected_output      = {test::warning(
-                 est::diagnostics::RedundantUnitReturn,
+                 rst::diagnostics::RedundantUnitReturn,
                  test::SourceLocation::inPosition("declaration.nc", 4, 12)
              )}
             }

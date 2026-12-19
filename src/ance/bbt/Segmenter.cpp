@@ -9,7 +9,7 @@
 #include <unordered_set>
 #include <vector>
 
-#include "ControlFlowAnalysis.h"
+#include "ControlFlowAnalysis.h" // todo: set more strict include conventions
 #include "Diagnostics.h"
 #include "Grapher.h"
 #include "Printer.h"
@@ -18,8 +18,8 @@
 #include "ance/ast/Node.h"
 #include "ance/bbt/Node.h"
 #include "ance/core/Constants.h"
-#include "ance/est/Expander.h"
-#include "ance/est/Node.h"
+#include "ance/rst/Reducer.h"
+#include "ance/rst/Node.h"
 
 struct ance::bbt::Segmenter::Implementation
 {
@@ -423,7 +423,7 @@ struct ance::bbt::Segmenter::Implementation
         std::reference_wrapper<SimpleBB>      exit;
     };
 
-    class RET final : public est::Visitor<Result, Result, Result>
+    class RET final : public rst::Visitor<Result, Result, Result>
     {
       public:
         using Visitor::visit;
@@ -542,7 +542,7 @@ struct ance::bbt::Segmenter::Implementation
                 addStatement<Access>(resolved_tmp, target, location);
             }
 
-            void addSegmented(est::Statement const& statement)
+            void addSegmented(rst::Statement const& statement)
             {
                 auto [result_entry, result_exit] = ret_.segment(statement);
 
@@ -551,7 +551,7 @@ struct ance::bbt::Segmenter::Implementation
             }
 
             void addSegmented(
-                est::Expression const& expression,
+                rst::Expression const& expression,
                 Temporary const&       destination
             )
             {
@@ -621,7 +621,7 @@ struct ance::bbt::Segmenter::Implementation
             utility::Optional<std::reference_wrapper<SimpleBB>> exit_  = {};
         };
 
-        utility::Owned<Flows> apply(est::File const& file)
+        utility::Owned<Flows> apply(rst::File const& file)
         {
             utility::List<utility::Owned<Flow>> flows;
 
@@ -633,7 +633,7 @@ struct ance::bbt::Segmenter::Implementation
             return utility::makeOwned<Flows>(std::move(flows), file.location);
         }
 
-        utility::Owned<Flow> apply(est::Declaration const& declaration)
+        utility::Owned<Flow> apply(rst::Declaration const& declaration)
         {
             return apply(declaration, false, declaration.displayName());
         }
@@ -830,7 +830,7 @@ struct ance::bbt::Segmenter::Implementation
         }
 
         std::pair<std::reference_wrapper<SimpleBB>, std::reference_wrapper<SimpleBB>>
-        segment(est::Declaration const& declaration)
+        segment(rst::Declaration const& declaration)
         {
             Result result = visit(declaration);
             storeBlocks(std::move(result.blocks));
@@ -838,7 +838,7 @@ struct ance::bbt::Segmenter::Implementation
         }
 
         std::pair<std::reference_wrapper<SimpleBB>, std::reference_wrapper<SimpleBB>>
-        segment(est::Statement const& statement)
+        segment(rst::Statement const& statement)
         {
             Result result = visit(statement);
             storeBlocks(std::move(result.blocks));
@@ -846,7 +846,7 @@ struct ance::bbt::Segmenter::Implementation
         }
 
         std::pair<std::reference_wrapper<SimpleBB>, std::reference_wrapper<SimpleBB>>
-        segment(utility::Optional<utility::Owned<est::Statement>> const& statement)
+        segment(utility::Optional<utility::Owned<rst::Statement>> const& statement)
         {
             if (statement.hasValue()) return segment(**statement);
 
@@ -856,7 +856,7 @@ struct ance::bbt::Segmenter::Implementation
         }
 
         std::pair<std::reference_wrapper<SimpleBB>, std::reference_wrapper<SimpleBB>>
-        segment(est::Expression const& expression, Temporary const& destination)
+        segment(rst::Expression const& expression, Temporary const& destination)
         {
             Temporary const* const previous_destination = current_destination_;
             current_destination_                        = &destination;
@@ -910,34 +910,34 @@ struct ance::bbt::Segmenter::Implementation
                 << "visit " << kind << " " << summarize(node);
         }
 
-        void preVisit(est::Declaration const& declaration) override
+        void preVisit(rst::Declaration const& declaration) override
         {
             traceVisit(diagnostics::SegmentVisitDeclaration, "declaration", declaration);
         }
 
-        void preVisit(est::Statement const& statement) override
+        void preVisit(rst::Statement const& statement) override
         {
             traceVisit(diagnostics::SegmentVisitStatement, "statement", statement);
         }
 
-        void preVisit(est::Expression const& expression) override
+        void preVisit(rst::Expression const& expression) override
         {
             traceVisit(diagnostics::SegmentVisitExpression, "expression", expression);
         }
 
-        void doVisit(est::File const&) override
+        void doVisit(rst::File const&) override
         {
             // See the respective apply method.
         }
 
-        Result doVisit(est::RunnableDeclaration const& runnable) override
+        Result doVisit(rst::RunnableDeclaration const& runnable) override
         {
             Builder builder(*this);
             builder.addSegmented(*runnable.body);
             return builder.take();
         }
 
-        Result doVisit(est::NameDeclaration const& variable_declaration) override
+        Result doVisit(rst::NameDeclaration const& variable_declaration) override
         {
             Builder builder(*this);
 
@@ -1023,7 +1023,7 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        Result doVisit(est::ErrorStatement const& error_statement) override
+        Result doVisit(rst::ErrorStatement const& error_statement) override
         {
             Builder builder(*this);
 
@@ -1049,11 +1049,11 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        Result doVisit(est::Block const& block) override
+        Result doVisit(rst::Block const& block) override
         {
             return segmentInOrderedScope(
                 block,
-                [](Builder& builder, est::Block const& node) {
+                [](Builder& builder, rst::Block const& node) {
                     for (auto& statement : node.statements)
                     {
                         builder.addSegmented(*statement);
@@ -1062,7 +1062,7 @@ struct ance::bbt::Segmenter::Implementation
             );
         }
 
-        Result doVisit(est::Independent const& independent) override
+        Result doVisit(rst::Independent const& independent) override
         {
             Builder builder(*this);
 
@@ -1072,7 +1072,7 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        Result doVisit(est::Assignment const& assignment) override
+        Result doVisit(rst::Assignment const& assignment) override
         {
             Builder builder(*this);
 
@@ -1093,7 +1093,7 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        Result doVisit(est::If const& if_statement) override
+        Result doVisit(rst::If const& if_statement) override
         {
             Builder builder(*this);
 
@@ -1117,7 +1117,7 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        Result doVisit(est::Loop const& loop) override
+        Result doVisit(rst::Loop const& loop) override
         {
             Builder builder(*this);
 
@@ -1140,7 +1140,7 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        Result doVisit(est::Break const& break_statement) override
+        Result doVisit(rst::Break const& break_statement) override
         {
             if (state_.loops.empty())
             {
@@ -1166,7 +1166,7 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        Result doVisit(est::Continue const& continue_statement) override
+        Result doVisit(rst::Continue const& continue_statement) override
         {
             if (state_.loops.empty())
             {
@@ -1197,7 +1197,7 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        Result doVisit(est::Match const& match) override
+        Result doVisit(rst::Match const& match) override
         {
             Builder builder(*this);
 
@@ -1250,7 +1250,7 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        Result doVisit(est::Return const& return_statement) override
+        Result doVisit(rst::Return const& return_statement) override
         {
             if (!state_.is_function)
             {
@@ -1287,7 +1287,7 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        Result doVisit(est::Bind const& bind) override
+        Result doVisit(rst::Bind const& bind) override
         {
             Builder builder(*this);
 
@@ -1344,7 +1344,7 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        Result doVisit(est::Erase const& erase) override
+        Result doVisit(rst::Erase const& erase) override
         {
             Builder builder(*this);
 
@@ -1379,7 +1379,7 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        Result doVisit(est::Assert const& assert) override
+        Result doVisit(rst::Assert const& assert) override
         {
             Builder builder(*this);
 
@@ -1392,7 +1392,7 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        Result doVisit(est::ErrorExpression const& error) override
+        Result doVisit(rst::ErrorExpression const& error) override
         {
             Builder builder(*this);
 
@@ -1401,7 +1401,7 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        Result doVisit(est::Intrinsic const& intrinsic) override
+        Result doVisit(rst::Intrinsic const& intrinsic) override
         {
             Builder builder(*this);
 
@@ -1434,11 +1434,11 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        Result doVisit(est::BlockExpression const& block_expression) override
+        Result doVisit(rst::BlockExpression const& block_expression) override
         {
             return segmentInOrderedScope(
                 block_expression,
-                [this](Builder& builder, est::BlockExpression const& node) {
+                [this](Builder& builder, rst::BlockExpression const& node) {
                     for (auto& statement : node.statements)
                     {
                         builder.addSegmented(*statement);
@@ -1466,7 +1466,7 @@ struct ance::bbt::Segmenter::Implementation
             );
         }
 
-        Result doVisit(est::Parenthesis const& parenthesis) override
+        Result doVisit(rst::Parenthesis const& parenthesis) override
         {
             Builder builder(*this);
 
@@ -1475,7 +1475,7 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        Result doVisit(est::Access const& access) override
+        Result doVisit(rst::Access const& access) override
         {
             Builder builder(*this);
 
@@ -1484,7 +1484,7 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        Result doVisit(est::Call const& call) override
+        Result doVisit(rst::Call const& call) override
         {
             Builder builder(*this);
 
@@ -1513,7 +1513,7 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        Result doVisit(est::Subscript const& subscript) override
+        Result doVisit(rst::Subscript const& subscript) override
         {
             Builder builder(*this);
 
@@ -1535,7 +1535,7 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        Result doVisit(est::Lambda const& lambda) override
+        Result doVisit(rst::Lambda const& lambda) override
         {
             Builder builder(*this);
 
@@ -1598,7 +1598,7 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        Result doVisit(est::UnitLiteral const& unit_literal) override
+        Result doVisit(rst::UnitLiteral const& unit_literal) override
         {
             Builder builder(*this);
 
@@ -1611,7 +1611,7 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        Result doVisit(est::SizeLiteral const& size_literal) override
+        Result doVisit(rst::SizeLiteral const& size_literal) override
         {
             Builder builder(*this);
 
@@ -1624,7 +1624,7 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        Result doVisit(est::FloatingPointLiteral const& floating_point_literal) override
+        Result doVisit(rst::FloatingPointLiteral const& floating_point_literal) override
         {
             Builder builder(*this);
 
@@ -1641,7 +1641,7 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        Result doVisit(est::StringLiteral const& string_literal) override
+        Result doVisit(rst::StringLiteral const& string_literal) override
         {
             Builder builder(*this);
 
@@ -1654,7 +1654,7 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        Result doVisit(est::BoolLiteral const& bool_literal) override
+        Result doVisit(rst::BoolLiteral const& bool_literal) override
         {
             Builder builder(*this);
 
@@ -1667,7 +1667,7 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        Result doVisit(est::Here const& here) override
+        Result doVisit(rst::Here const& here) override
         {
             Builder builder(*this);
 
@@ -1680,7 +1680,7 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        Result doVisit(est::UnaryOperation const& unary_operation) override
+        Result doVisit(rst::UnaryOperation const& unary_operation) override
         {
             Builder builder(*this);
 
@@ -1774,7 +1774,7 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        Result doVisit(est::BinaryOperation const& binary_operation) override
+        Result doVisit(rst::BinaryOperation const& binary_operation) override
         {
             Builder builder(*this);
 
@@ -1900,7 +1900,7 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        Result doVisit(est::TypeOf const& type_of) override
+        Result doVisit(rst::TypeOf const& type_of) override
         {
             Builder builder(*this);
 
@@ -1922,7 +1922,7 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        Result doVisit(est::ArrayTypeConstructor const& array_type) override
+        Result doVisit(rst::ArrayTypeConstructor const& array_type) override
         {
             Builder builder(*this);
 
@@ -1946,7 +1946,7 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        Result doVisit(est::ArrayConstructor const& array_constructor) override
+        Result doVisit(rst::ArrayConstructor const& array_constructor) override
         {
             Builder builder(*this);
 
@@ -1982,12 +1982,12 @@ struct ance::bbt::Segmenter::Implementation
             return builder.take();
         }
 
-        void doVisit(est::MatchCase const&) override
+        void doVisit(rst::MatchCase const&) override
         {
             // Cases are also handled in the match visit method; therefore, this method is intentionally empty.
         }
 
-        void doVisit(est::Parameter const&) override
+        void doVisit(rst::Parameter const&) override
         {
             std::unreachable();
         }
@@ -2030,7 +2030,7 @@ struct ance::bbt::Segmenter::Implementation
     )
         : source_tree_(source_tree),
           reporter_(reporter),
-          expander_(source_tree, reporter, context),
+          reducer_(source_tree, reporter, context),
           context_(context),
           type_context_(type_context)
     {}
@@ -2044,15 +2044,15 @@ struct ance::bbt::Segmenter::Implementation
 
         (void) source_tree_; // todo: use or remove
 
-        utility::Optional<utility::Owned<est::Statement>> expanded =
-            expander_.expandOrderedFile(file);
-        if (!expanded.hasValue())
+        utility::Optional<utility::Owned<rst::Statement>> reduced =
+            reducer_.reduceOrderedFile(file);
+        if (!reduced.hasValue())
         {
             reporter_.trace(
                 diagnostics::SegmentOrderedFileExit,
                 core::Location::project()
             ) << "segment ordered file exit {file='"
-              << file.string() << "', status=no-expand}";
+              << file.string() << "', status=no-reduce}";
 
             return std::nullopt;
         }
@@ -2060,7 +2060,7 @@ struct ance::bbt::Segmenter::Implementation
         utility::Owned<RET> ret =
             utility::makeOwned<RET>(reporter_, type_context_, lambda_counter_);
 
-        utility::Owned<Flow> flow = ret->apply(**expanded, false, "Ordered");
+        utility::Owned<Flow> flow = ret->apply(**reduced, false, "Ordered");
 
         context_.print<Printer>(*flow, "bbt", file);
         context_.graph<Grapher>(*flow, "bbt", file);
@@ -2089,15 +2089,15 @@ struct ance::bbt::Segmenter::Implementation
         reporter_.trace(diagnostics::SegmentUnorderedFileEnter, core::Location::project())
             << "segment unordered file enter {file='" << file.string() << "'}";
 
-        utility::Optional<utility::Owned<est::File>> expanded =
-            expander_.expandUnorderedFile(file);
-        if (!expanded.hasValue())
+        utility::Optional<utility::Owned<rst::File>> reduced =
+            reducer_.reduceUnorderedFile(file);
+        if (!reduced.hasValue())
         {
             reporter_.trace(
                 diagnostics::SegmentUnorderedFileExit,
                 core::Location::project()
             ) << "segment unordered file exit {file='"
-              << file.string() << "', status=no-expand}";
+              << file.string() << "', status=no-reduce}";
 
             return std::nullopt;
         }
@@ -2105,7 +2105,7 @@ struct ance::bbt::Segmenter::Implementation
         utility::Owned<RET> ret =
             utility::makeOwned<RET>(reporter_, type_context_, lambda_counter_);
 
-        utility::Owned<Flows> flows = ret->apply(**expanded);
+        utility::Owned<Flows> flows = ret->apply(**reduced);
 
         context_.print<Printer>(*flows, "bbt", file);
         context_.graph<Grapher>(*flows, "bbt", file);
@@ -2135,15 +2135,15 @@ struct ance::bbt::Segmenter::Implementation
         reporter_.trace(diagnostics::SegmentDeclarationEnter, core::Location::project())
             << "segment declaration enter {id=" << id << "}";
 
-        utility::Optional<utility::Owned<est::Declaration>> expanded =
-            expander_.expandDeclaration(code, id);
-        if (!expanded.hasValue())
+        utility::Optional<utility::Owned<rst::Declaration>> reduced =
+            reducer_.reduceDeclaration(code, id);
+        if (!reduced.hasValue())
         {
             reporter_.trace(
                 diagnostics::SegmentDeclarationExit,
                 core::Location::project()
             ) << "segment declaration exit {id="
-              << id << ", status=no-expand}";
+              << id << ", status=no-reduce}";
 
             return std::nullopt;
         }
@@ -2151,7 +2151,7 @@ struct ance::bbt::Segmenter::Implementation
         utility::Owned<RET> ret =
             utility::makeOwned<RET>(reporter_, type_context_, lambda_counter_);
 
-        utility::Owned<Flow> flow = ret->apply(**expanded);
+        utility::Owned<Flow> flow = ret->apply(**reduced);
 
         std::filesystem::path path = std::filesystem::path("core") / id;
         context_.print<Printer>(*flow, "bbt", path);
@@ -2177,7 +2177,7 @@ struct ance::bbt::Segmenter::Implementation
   private:
     sources::SourceTree& source_tree_;
     core::Reporter&      reporter_;
-    est::Expander        expander_;
+    rst::Reducer         reducer_;
     core::Context&       context_;
     TypeContext&         type_context_;
 

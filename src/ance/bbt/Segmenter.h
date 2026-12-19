@@ -20,9 +20,9 @@ namespace ance::bbt
     struct Flow;
     struct Flows;
 
-    /// \brief Segments ESTs into BBTs.
+    /// \brief Segments RSTs into BBTs.
     ///
-    /// Segments an expanded syntax tree (EST) into a basic block tree (BBT).
+    /// Segments a reduced syntax tree (RST) into a basic block tree (BBT).
     /// A BBT is linear / flat, which means that within each basic block, all statements contain no testing.
     /// This also means that no expressions exist anymore.
     ///

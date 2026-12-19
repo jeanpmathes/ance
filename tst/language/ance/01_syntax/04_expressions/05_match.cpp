@@ -7,12 +7,12 @@
 namespace ance
 {
     // Similar to 'match' statements, 'match' expressions can be used to produce a value.
-    // These expressions are expanded to a block containing a 'match' statement.
+    // These expressions are reduced to a block containing a 'match' statement.
     // As such, for the following 'match' expression...
     // ```ance
     // match CONDITION with { ( PATTERN => EXPRESSION )... }
     // ```
-    // ...the equivalent expansion is:
+    // ...the equivalent reduction is:
     //
     // ```ance
     // {

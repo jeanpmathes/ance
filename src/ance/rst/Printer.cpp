@@ -3,17 +3,17 @@
 #include <ranges>
 
 #include "ance/core/Printer.h"
-#include "ance/est/Node.h"
+#include "ance/rst/Node.h"
 
-struct ance::est::Printer::Implementation
+struct ance::rst::Printer::Implementation
 {
-    class EST final : public Visitor<>, core::Printer
+    class RST final : public Visitor<>, core::Printer
     {
       public:
         using Visitor::visit;
 
-        explicit EST(std::ostream& out) : Printer(out) {}
-        ~EST() override = default;
+        explicit RST(std::ostream& out) : Printer(out) {}
+        ~RST() override = default;
 
         void print(Statement const& statement)
         {
@@ -448,30 +448,30 @@ struct ance::est::Printer::Implementation
     template<typename T>
     void print(T const& node) const
     {
-        utility::Owned<EST> est = utility::makeOwned<EST>(out_);
-        est->visit(node);
+        utility::Owned<RST> rst = utility::makeOwned<RST>(out_);
+        rst->visit(node);
     }
 
   private:
     std::ostream& out_;
 };
 
-ance::est::Printer::Printer(std::ostream& out)
+ance::rst::Printer::Printer(std::ostream& out)
     : implementation_(utility::makeOwned<Implementation>(out))
 {}
-ance::est::Printer::~Printer() = default;
+ance::rst::Printer::~Printer() = default;
 
-void ance::est::Printer::print(File const& file) const
+void ance::rst::Printer::print(File const& file) const
 {
     implementation_->print(file);
 }
 
-void ance::est::Printer::print(Declaration const& declaration) const
+void ance::rst::Printer::print(Declaration const& declaration) const
 {
     implementation_->print(declaration);
 }
 
-void ance::est::Printer::print(Statement const& statement) const
+void ance::rst::Printer::print(Statement const& statement) const
 {
     implementation_->print(statement);
 }

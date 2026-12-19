@@ -279,14 +279,14 @@ namespace
     }
 
     std::vector<tree::Member> convertMembers(
-        tree::Definition::NodeBuilder const& node_builder,
-        tree::Model&                         model
+        tree::Definition::NodeDefinition const& node_definition,
+        tree::Model&                            model
     )
     {
         std::vector<tree::Member> members;
 
         for (tree::Definition::MemberDefinition const& member_definition :
-             node_builder.members)
+             node_definition.members)
         {
             std::visit(
                 [&]<typename DefinitionType>(DefinitionType const& definition) {
@@ -348,37 +348,37 @@ namespace
     }
 
     tree::Node buildConcreteNode(
-        tree::Definition::NodeBuilder const& node_builder,
-        std::size_t const                    base_node_index,
-        tree::Model&                         model
+        tree::Definition::NodeDefinition const& node_definition,
+        std::size_t const                       base_node_index,
+        tree::Model&                            model
     )
     {
         return {
-            .name            = std::string(node_builder.node.name),
-            .description     = splitLines(node_builder.description),
+            .name            = std::string(node_definition.node.name),
+            .description     = splitLines(node_definition.description),
             .is_abstract     = false,
             .base_node_index = base_node_index,
             .category_index  = std::nullopt,
-            .members         = convertMembers(node_builder, model),
-            .methods         = convertMethods(node_builder.methods),
-            .brief_summary   = node_builder.brief_summary
+            .members         = convertMembers(node_definition, model),
+            .methods         = convertMethods(node_definition.methods),
+            .brief_summary   = node_definition.brief_summary
         };
     }
 }
 
 namespace tree
 {
-    Model buildModel(Definition::TreeBuilder const& builder, std::string const& tree_name)
+    Model buildModel(Definition::TreeDefinition const& tree)
     {
         Model model;
-        model.name = tree_name;
+        model.name = tree.name;
 
         model.standard_includes.insert("type_traits");
         model.project_includes.insert("ance/core/Location.h");
         model.project_includes.insert("ance/core/TraceSummary.h");
         model.project_includes.insert("ance/utility/Empty.h");
 
-        if (!builder.categories.empty())
+        if (!tree.categories.empty())
         {
             model.standard_includes.insert("concepts");
             model.standard_includes.insert("utility");
@@ -387,7 +387,7 @@ namespace tree
         model.nodes.push_back(
             {.name = "Node",
              .description =
-                 {"Base class for all nodes in the " + utility::toUpperCase(tree_name)
+                 {"Base class for all nodes in the " + utility::toUpperCase(tree.name)
                   + " tree."},
              .is_abstract     = true,
              .base_node_index = std::nullopt,
@@ -401,42 +401,43 @@ namespace tree
              .methods = {}}
         );
 
-        for (Definition::NodeBuilder const& node_builder : builder.nodes)
+        for (Definition::NodeDefinition const& node_definition : tree.nodes)
         {
             model.top_level_node_indices.push_back(model.nodes.size());
             model.nodes.push_back(
-                buildConcreteNode(node_builder, ROOT_NODE_INDEX, model)
+                buildConcreteNode(node_definition, ROOT_NODE_INDEX, model)
             );
         }
 
-        for (Definition::CategoryBuilder const& category_builder : builder.categories)
+        for (Definition::CategoryDefinition const& category_definition : tree.categories)
         {
             std::size_t const category_index  = model.categories.size();
             std::size_t const base_node_index = model.nodes.size();
 
             model.nodes.push_back(
-                {.name            = std::string(category_builder.category.name),
-                 .description     = splitLines(category_builder.description),
+                {.name            = std::string(category_definition.category.name),
+                 .description     = splitLines(category_definition.description),
                  .is_abstract     = true,
                  .base_node_index = ROOT_NODE_INDEX,
                  .category_index  = category_index,
                  .members         = {},
-                 .methods         = convertMethods(category_builder.methods)}
+                 .methods         = convertMethods(category_definition.methods)}
             );
 
             std::vector<std::size_t> node_indices;
 
-            for (Definition::NodeBuilder const& node_builder : category_builder.nodes)
+            for (Definition::NodeDefinition const& node_definition :
+                 category_definition.nodes)
             {
                 node_indices.push_back(model.nodes.size());
                 model.nodes.push_back(
-                    buildConcreteNode(node_builder, base_node_index, model)
+                    buildConcreteNode(node_definition, base_node_index, model)
                 );
             }
 
             model.categories.push_back(
-                {.name                = std::string(category_builder.category.name),
-                 .description         = category_builder.description,
+                {.name                = std::string(category_definition.category.name),
+                 .description         = category_definition.description,
                  .category_node_index = base_node_index,
                  .node_indices        = std::move(node_indices)}
             );

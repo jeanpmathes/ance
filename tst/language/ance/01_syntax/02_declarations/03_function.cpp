@@ -8,7 +8,7 @@ namespace ance
 {
     // In unordered scopes, function declarations can be used to bind functions to names.
     // These declarations have an access modifier, a signature and a function body.
-    // They expand into a name declaration with a function constructor in the initializer.
+    // They are reduced to a name declaration with a function constructor in the initializer.
     // As such, declaring a name and assigning a lambda is equivalent to declaring a function.
 
     TEST_CASE("A function declaration binds a callable value to a name", "[language]")

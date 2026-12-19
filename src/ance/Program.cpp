@@ -156,8 +156,6 @@ namespace ance
 
             return exit_code;
 
-            // todo: think about function constructor in EST, maybe make it lambda there as well
-
             // todo: allow tree inheritance, so basing AST on EST, maybe even make the generated code compatible
             // todo: also, rename EST then, because it would not be expanded
 

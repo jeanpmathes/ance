@@ -25,7 +25,7 @@ namespace ance::core
             MOVE_ASSIGNMENT,
 
             /// An unspecified assignment. The actual assignment can be inferred from the used types.
-            UNSPECIFIED // todo: remove, replace with optional in AST/EST
+            UNSPECIFIED // todo: remove, replace with optional in AST/RST
         };
 
         Assigner() = default;
