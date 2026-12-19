@@ -45,6 +45,17 @@ namespace tree
          {MemberKind::REFERENCE, "REFERENCE"}}
     )
 
+    enum class Ownership
+    {
+        UNIQUE,
+        SHARED
+    };
+
+    NLOHMANN_JSON_SERIALIZE_ENUM(
+        Ownership,
+        {{Ownership::UNIQUE, "UNIQUE"}, {Ownership::SHARED, "SHARED"}}
+    )
+
     enum class SummaryMode
     {
         OMIT,
@@ -72,7 +83,10 @@ namespace tree
         Transfer                 transfer     = Transfer::COPY;
         Definition::Multiplicity multiplicity = Definition::Multiplicity::ONE;
         bool                     is_child     = false;
+        Ownership                ownership    = Ownership::UNIQUE;
         SummaryMode              summary_mode = SummaryMode::OMIT;
+
+        bool operator==(Member const&) const = default;
     };
 
     NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(
@@ -84,6 +98,7 @@ namespace tree
         transfer,
         multiplicity,
         is_child,
+        ownership,
         summary_mode
     )
 
@@ -189,6 +204,14 @@ namespace tree
     constexpr std::size_t ROOT_NODE_INDEX = 0;
 
     Model buildModel(Definition::TreeDefinition const& tree);
+
+    /// Checks whether a node directly inherits from the root node.
+    /// For these nodes, the visitor has visit methods serving as dispatchers if the node is abstract.
+    bool isDirectRootSubtype(Node const& node);
+
+    /// Returns the name of the node whose visit method dispatches to the given node.
+    /// The returned name is always the name of a direct root subtype.
+    std::string const& getVisitedTypeName(Model const& model, Node const& node);
 }
 
 #endif

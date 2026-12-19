@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "Conversion.h"
 #include "Emitter.h"
 #include "Extensions.h"
 #include "Model.h"
@@ -210,6 +211,7 @@ namespace tree
 
     Definition::Definition(TreeBuilder const& builder)
         : tree_(builder.definition),
+          base_(builder.base),
           directory_(std::filesystem::path("ance") / tree_.name)
     {}
 
@@ -223,7 +225,7 @@ namespace tree
         Definition const&  base
     )
     {
-        TreeBuilder builder {.definition = base.tree_};
+        TreeBuilder builder {.definition = base.tree_, .base = base.tree_};
 
         builder.definition.name = tree_name;
 
@@ -254,5 +256,22 @@ namespace tree
                 emitSource(model, header_include, output);
             }
         );
+
+        if (!base_.has_value()) return;
+
+        Model const base_model = buildModel(applyExtensions(*base_));
+
+        for (Conversion const& conversion :
+             {buildConversion(model, base_model), buildConversion(base_model, model)})
+        {
+            std::filesystem::path const converter_directory =
+                output_root / "ance" / conversion.source_name;
+            std::filesystem::create_directories(converter_directory);
+
+            writeFile(
+                converter_directory / (conversion.class_name + ".h"),
+                [&conversion](std::ostream& output) { emitConverter(conversion, output); }
+            );
+        }
     }
 }

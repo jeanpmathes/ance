@@ -222,7 +222,8 @@ namespace tree
 
         struct TreeBuilder
         {
-            TreeDefinition definition;
+            TreeDefinition                definition;
+            std::optional<TreeDefinition> base = std::nullopt;
 
             TreeBuilder& category(
                 Category const&                              category,
@@ -257,8 +258,9 @@ namespace tree
         void generate(std::filesystem::path const& output_root) const override;
 
       private:
-        TreeDefinition        tree_;
-        std::filesystem::path directory_;
+        TreeDefinition                tree_;
+        std::optional<TreeDefinition> base_;
+        std::filesystem::path         directory_;
     };
 
     NLOHMANN_JSON_SERIALIZE_ENUM(

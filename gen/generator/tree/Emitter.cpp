@@ -130,4 +130,12 @@ namespace tree
 
         getEnvironment().render_to(output, source_template, data);
     }
+
+    void emitConverter(Conversion const& conversion, std::ostream& output)
+    {
+        static inja::Template const converter_template =
+            getEnvironment().parse_template("Converter.h.inja");
+
+        getEnvironment().render_to(output, converter_template, conversion);
+    }
 }

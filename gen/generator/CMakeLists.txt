@@ -2,9 +2,11 @@ add_executable(ance_generator
         main.cpp
         Definition.cpp
         DefinitionRegistry.cpp
+        tree/Conversion.cpp
         tree/Definition.cpp
         tree/Emitter.cpp
         tree/Extensions.cpp
+        tree/Matching.cpp
         tree/Model.cpp
         tree/MemberSummaries.cpp
         tree/Validation.cpp

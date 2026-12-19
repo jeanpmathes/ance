@@ -48,4 +48,28 @@ namespace utility
 
         return result;
     }
+
+    std::string toPascalCase(std::string const& text)
+    {
+        std::string result;
+        bool        is_word_start = true;
+
+        for (char const character : text)
+        {
+            if (character == '_')
+            {
+                is_word_start = true;
+                continue;
+            }
+
+            result += is_word_start
+                        ? static_cast<char>(
+                              std::toupper(static_cast<unsigned char>(character))
+                          )
+                        : character;
+            is_word_start = false;
+        }
+
+        return result;
+    }
 }

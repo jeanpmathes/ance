@@ -231,7 +231,9 @@ namespace
             .kind         = tree::MemberKind::OWNED,
             .transfer     = tree::Transfer::MOVE,
             .multiplicity = definition.multiplicity,
-            .is_child     = is_child_node
+            .is_child     = is_child_node,
+            .ownership =
+                definition.shared ? tree::Ownership::SHARED : tree::Ownership::UNIQUE
         };
     }
 
@@ -446,5 +448,17 @@ namespace tree
         resolveMemberSummaries(model);
 
         return model;
+    }
+
+    bool isDirectRootSubtype(Node const& node)
+    {
+        return node.base_node_index == ROOT_NODE_INDEX;
+    }
+
+    std::string const& getVisitedTypeName(Model const& model, Node const& node)
+    {
+        if (isDirectRootSubtype(node)) return node.name;
+
+        return model.nodes.at(node.base_node_index.value()).name;
     }
 }

@@ -1,7 +1,7 @@
 add_subdirectory(generator)
 
 function(add_tree_generator SOURCE)
-    cmake_parse_arguments(PARSE_ARGV 1 ARG "" "" "TREES")
+    cmake_parse_arguments(PARSE_ARGV 1 ARG "" "" "TREES;CONVERTERS")
 
     if (ARG_UNPARSED_ARGUMENTS)
         message(FATAL_ERROR "add_tree_generator(${SOURCE}): unexpected arguments: ${ARG_UNPARSED_ARGUMENTS}")
@@ -21,6 +21,14 @@ function(add_tree_generator SOURCE)
         target_sources(ance_compiler PRIVATE "${SOURCE_OUT}" "${HEADER_OUT}")
 
         set_property(GLOBAL APPEND PROPERTY ANCE_GENERATOR_OUTPUTS "${HEADER_OUT}" "${SOURCE_OUT}")
+    endforeach ()
+
+    foreach (CONVERTER IN LISTS ARG_CONVERTERS)
+        set(CONVERTER_OUT "${ANCE_GENERATED_INCLUDE_DIR}/ance/${CONVERTER}")
+
+        target_sources(ance_compiler PRIVATE "${CONVERTER_OUT}")
+
+        set_property(GLOBAL APPEND PROPERTY ANCE_GENERATOR_OUTPUTS "${CONVERTER_OUT}")
     endforeach ()
 endfunction()
 

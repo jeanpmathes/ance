@@ -156,9 +156,6 @@ namespace ance
 
             return exit_code;
 
-            // todo: allow tree inheritance, so basing AST on EST, maybe even make the generated code compatible
-            // todo: also, rename EST then, because it would not be expanded
-
             // todo: think of a way to split the large visitors into smaller files (so one header, multiple cpp, and a private header, could split for expressions/statements/...)
             // todo: analyze code quality after this
 

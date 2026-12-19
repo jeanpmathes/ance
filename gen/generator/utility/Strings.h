@@ -7,6 +7,7 @@ namespace utility
 {
     std::string toUpperCase(std::string text);
     std::string toSnakeCase(std::string const& text);
+    std::string toPascalCase(std::string const& text);
 }
 
 #endif

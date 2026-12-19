@@ -1,0 +1,71 @@
+#ifndef ANCE_{{ upper(source_name) }}_{{ upper(snake(class_name)) }}_H
+#define ANCE_{{ upper(source_name) }}_{{ upper(snake(class_name)) }}_H
+
+#include <utility>
+
+#include "ance/{{ source_name }}/Node.h"
+#include "ance/{{ target_name }}/Node.h"
+#include "ance/utility/Containers.h"
+#include "ance/utility/Owners.h"
+
+namespace ance::{{ source_name }}
+{
+    class {{ class_name }} : public Visitor<
+        {% for argument in visitor_arguments %}
+            {% if not loop.is_first %}, {% endif %}{{ argument }}
+        {% endfor %}
+    >
+    {
+      public:
+        using Visitor::visit;
+
+        {{ class_name }}() = default;
+        ~{{ class_name }}() override = default;
+
+      protected:
+        using Visitor::doVisit;
+
+        {% for node in converted_nodes %}
+            {% set source_node = "node_" + snake(node.name) %}
+        {{ node.result_type }} doVisit({{ node.name }} const& {{ source_node }}) override
+        {
+            {% for member in node.members %}
+                {% if member.kind == "OWNED" %}
+                    {% set converted_type = "utility::Owned<" + target_name + "::" + member.raw_type + ">" %}
+                    {% if member.multiplicity == "ONE" %}
+            {{ converted_type }} {{ member.name }} = this->visit(*{{ source_node }}.{{ member.name }});
+                    {% else if member.multiplicity == "ZERO_OR_ONE" %}
+            utility::Optional<{{ converted_type }}> {{ member.name }};
+            if ({{ source_node }}.{{ member.name }}.hasValue())
+            {
+                {{ member.name }} = this->visit(**{{ source_node }}.{{ member.name }});
+            }
+                    {% else if member.multiplicity == "ZERO_OR_MORE" %}
+            utility::List<{{ converted_type }}> {{ member.name }};
+            for (auto const& element : {{ source_node }}.{{ member.name }})
+            {
+                {{ member.name }}.emplace_back(this->visit(*element));
+            }
+                    {% else %}
+            {{ fail("Unknown multiplicity: " + member.multiplicity) }}
+                    {% endif %}
+
+                {% endif %}
+            {% endfor %}
+            return utility::makeOwned<{{ target_name }}::{{ node.name }}>(
+                {% for member in node.members %}
+                    {% if member.kind == "OWNED" %}
+                std::move({{ member.name }}),
+                    {% else %}
+                {{ source_node }}.{{ member.name }},
+                    {% endif %}
+                {% endfor %}
+                {{ source_node }}.location
+            );
+        }
+
+        {% endfor %}
+    };
+}
+
+#endif

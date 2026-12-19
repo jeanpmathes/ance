@@ -6,7 +6,7 @@
 
 namespace
 {
-    // todo: explain that this gets the defined category with the given name, or null if there is none
+    /// Finds a category in the given tree by its name, or returns nullptr if no such category exists.
     tree::Definition::CategoryDefinition* findCategory(
         tree::Definition::TreeDefinition& tree,
         std::string_view const            category_name
