@@ -9,6 +9,7 @@
 
 #include "ance/ast/Node.h"
 #include "ance/ast/Parser.h"
+#include "ance/ast/RstConverter.h"
 #include "ance/core/Constants.h"
 #include "ance/rst/Node.h"
 
@@ -34,15 +35,10 @@ struct ance::rst::Reducer::Implementation
         return statements;
     }
 
-    class AST final : public ast::Visitor<
-                          utility::Owned<Declaration>,
-                          Statements,
-                          utility::Owned<Expression>,
-                          utility::Owned<File>,
-                          utility::Owned<MatchCase>>
+    class AST final : public ast::RstConverter
     {
       public:
-        using Visitor::visit;
+        using RstConverter::visit;
 
         explicit AST(core::Reporter& reporter) : reporter_(reporter) {}
         ~AST() override = default;
@@ -52,20 +48,9 @@ struct ance::rst::Reducer::Implementation
           public:
             explicit SBuilder(AST& ast) : ast_(ast) {}
 
-            void pushIndependentReduction(ast::Expression const& expression)
-            {
-                pushStatement(
-                    utility::makeOwned<Independent>(
-                        ast_.reduce(expression),
-                        expression.location
-                    )
-                );
-            }
-
             void pushReduction(ast::Statement const& statement)
             {
-                Statements reduced = ast_.reduce(statement);
-                append(statements_, std::move(reduced));
+                pushStatement(ast_.reduce(statement));
             }
 
             void pushStatement(utility::Owned<Statement> statement)
@@ -211,7 +196,7 @@ struct ance::rst::Reducer::Implementation
             return visit(declaration);
         }
 
-        Statements reduce(ast::Statement const& statement)
+        utility::Owned<Statement> reduce(ast::Statement const& statement)
         {
             (void) reporter_; //todo: use reporter or remove from reducer at some point
 
@@ -223,18 +208,9 @@ struct ance::rst::Reducer::Implementation
             return visit(expression);
         }
 
-        utility::Owned<MatchCase> reduce(ast::MatchCase const& match_case)
-        {
-            return visit(match_case);
-        }
-
         [[nodiscard]] utility::Owned<Parameter> reduce(ast::Parameter const& parameter)
         {
-            return utility::makeOwned<Parameter>(
-                parameter.identifier,
-                reduce(*parameter.type),
-                parameter.location
-            );
+            return visit(parameter);
         }
 
         [[nodiscard]] utility::Owned<Expression> createLambda(
@@ -275,15 +251,6 @@ struct ance::rst::Reducer::Implementation
             return identifier;
         }
 
-        static void append(Statements& target, Statements&& source)
-        {
-            target.insert(
-                target.end(),
-                make_move_iterator(source.begin()),
-                make_move_iterator(source.end())
-            );
-        }
-
         static utility::Owned<Statement> wrap(Statements&& statements)
         {
             assert(!statements.empty());
@@ -303,8 +270,13 @@ struct ance::rst::Reducer::Implementation
             return utility::makeOwned<Block>(std::move(statements), location);
         }
 
+        static utility::Owned<Statement> wrap(utility::Owned<Statement> statement)
+        {
+            return wrap(toStatements(std::move(statement)));
+        }
+
       protected:
-        using Visitor::doVisit;
+        using RstConverter::doVisit;
 
         template<typename NodeType>
         void traceVisit(NodeType const& node)
@@ -340,18 +312,6 @@ struct ance::rst::Reducer::Implementation
             traceVisit(expression);
         }
 
-        utility::Owned<File> doVisit(ast::File const& file) override
-        {
-            utility::List<utility::Owned<Declaration>> declarations;
-
-            for (auto const& declaration : file.declarations)
-            {
-                declarations.emplace_back(reduce(*declaration));
-            }
-
-            return utility::makeOwned<File>(std::move(declarations), file.location);
-        }
-
         utility::Owned<Declaration> doVisit(ast::ErrorDeclaration const& error) override
         {
             return utility::makeOwned<RunnableDeclaration>(
@@ -367,29 +327,6 @@ struct ance::rst::Reducer::Implementation
             return utility::makeOwned<RunnableDeclaration>(
                 wrap(reduce(*runnable.body)),
                 runnable.location
-            );
-        }
-
-        utility::Owned<Declaration> doVisit(
-            ast::NameDeclaration const& variable_declaration
-        ) override
-        {
-            utility::Owned<Expression> type = reduce(*variable_declaration.type);
-
-            utility::Optional<utility::Owned<Expression>> value = std::nullopt;
-            if (variable_declaration.value.hasValue())
-            {
-                value = reduce(**variable_declaration.value);
-            }
-
-            return utility::makeOwned<NameDeclaration>(
-                variable_declaration.access_modifier,
-                variable_declaration.execution_modifier,
-                variable_declaration.identifier,
-                std::move(type),
-                variable_declaration.assigner,
-                std::move(value),
-                variable_declaration.location
             );
         }
 
@@ -427,85 +364,8 @@ struct ance::rst::Reducer::Implementation
             );
         }
 
-        Statements doVisit(ast::ErrorStatement const& error_statement) override
+        utility::Owned<Statement> doVisit(ast::If const& if_statement) override
         {
-            return toStatements(
-                utility::makeOwned<ErrorStatement>(error_statement.location)
-            );
-        }
-
-        Statements doVisit(ast::Block const& block) override
-        {
-            SBuilder builder(*this);
-
-            for (auto& statement : block.statements)
-            {
-                builder.pushReduction(*statement);
-            }
-
-            return toStatements(
-                utility::makeOwned<Block>(builder.take(), block.location)
-            );
-        }
-
-        Statements doVisit(ast::Independent const& independent) override
-        {
-            SBuilder builder(*this);
-
-            builder.pushIndependentReduction(*independent.expression);
-
-            return builder.take();
-        }
-
-        Statements doVisit(ast::Bind const& bind) override
-        {
-            SBuilder builder(*this);
-
-            utility::Owned<Expression> type = reduce(*bind.type);
-
-            utility::Optional<utility::Owned<Expression>> value = std::nullopt;
-            if (bind.value.hasValue())
-            {
-                value = reduce(**bind.value);
-            }
-
-            builder.pushStatement(
-                utility::makeOwned<Bind>(
-                    bind.identifier,
-                    bind.variability,
-                    std::move(type),
-                    bind.assigner,
-                    std::move(value),
-                    bind.location
-                )
-            );
-
-            return builder.take();
-        }
-
-        Statements doVisit(ast::Assignment const& assignment) override
-        {
-            SBuilder builder(*this);
-
-            utility::Owned<Expression> assignee = reduce(*assignment.assignee);
-            utility::Owned<Expression> value    = reduce(*assignment.value);
-
-            builder.pushStatement(
-                utility::makeOwned<Assignment>(
-                    std::move(assignee),
-                    assignment.assigner,
-                    std::move(value),
-                    assignment.location
-                )
-            );
-
-            return builder.take();
-        }
-
-        Statements doVisit(ast::If const& if_statement) override
-        {
-            SBuilder builder(*this);
-
             utility::Owned<Expression> condition = reduce(*if_statement.condition);
 
             utility::Owned<Statement> true_part = wrap(reduce(*if_statement.true_part));
@@ -516,47 +376,25 @@ struct ance::rst::Reducer::Implementation
                 false_part = wrap(reduce(**if_statement.false_part));
             }
 
-            builder.pushStatement(
-                utility::makeOwned<If>(
-                    std::move(condition),
-                    std::move(true_part),
-                    std::move(false_part),
-                    if_statement.location
-                )
-            );
-
-            return builder.take();
-        }
-
-        Statements doVisit(ast::Loop const& loop) override
-        {
-            return toStatements(
-                utility::makeOwned<Loop>(wrap(reduce(*loop.body)), loop.location)
+            return utility::makeOwned<If>(
+                std::move(condition),
+                std::move(true_part),
+                std::move(false_part),
+                if_statement.location
             );
         }
 
-        Statements doVisit(ast::Break const& break_statement) override
+        utility::Owned<Statement> doVisit(ast::Loop const& loop) override
         {
-            return toStatements(utility::makeOwned<Break>(break_statement.location));
+            return utility::makeOwned<Loop>(wrap(reduce(*loop.body)), loop.location);
         }
 
-        Statements doVisit(ast::Continue const& continue_statement) override
+        utility::Owned<Statement> doVisit(ast::Return const& return_statement) override
         {
-            return toStatements(
-                utility::makeOwned<Continue>(continue_statement.location)
-            );
-        }
-
-        Statements doVisit(ast::Return const& return_statement) override
-        {
-            SBuilder builder(*this);
-
-            utility::Optional<utility::Owned<Expression>> return_value = std::nullopt;
+            utility::Owned<Statement> reduced = RstConverter::doVisit(return_statement);
 
             if (return_statement.value.hasValue())
             {
-                return_value = reduce(**return_statement.value);
-
                 if (dynamic_cast<ast::UnitLiteral const*>(return_statement.value->get()))
                 {
                     // todo: this dynamic cast is kinda ugly
@@ -571,17 +409,10 @@ struct ance::rst::Reducer::Implementation
                 }
             }
 
-            builder.pushStatement(
-                utility::makeOwned<Return>(
-                    std::move(return_value),
-                    return_statement.location
-                )
-            );
-
-            return builder.take();
+            return reduced;
         }
 
-        Statements doVisit(ast::While const& while_statement) override
+        utility::Owned<Statement> doVisit(ast::While const& while_statement) override
         {
             SBuilder builder(*this);
 
@@ -602,53 +433,10 @@ struct ance::rst::Reducer::Implementation
 
             builder.pushReduction(*while_statement.body);
 
-            return toStatements(
-                utility::makeOwned<Loop>(wrap(builder.take()), while_statement.location)
+            return utility::makeOwned<Loop>(
+                wrap(builder.take()),
+                while_statement.location
             );
-        }
-
-        Statements doVisit(ast::Match const& match_statement) override
-        {
-            SBuilder builder(*this);
-
-            utility::Owned<Expression> value = reduce(*match_statement.value);
-
-            utility::List<utility::Owned<MatchCase>> cases;
-            for (auto& match_case : match_statement.cases)
-            {
-                cases.emplace_back(reduce(*match_case));
-            }
-
-            builder.pushStatement(
-                utility::makeOwned<Match>(
-                    std::move(value),
-                    std::move(cases),
-                    match_statement.location
-                )
-            );
-
-            return builder.take();
-        }
-
-        Statements doVisit(ast::Erase const& erase) override
-        {
-            return toStatements(
-                utility::makeOwned<Erase>(erase.identifier, erase.location)
-            );
-        }
-
-        Statements doVisit(ast::Assert const& assert) override
-        {
-            return toStatements(
-                utility::makeOwned<Assert>(reduce(*assert.condition), assert.location)
-            );
-        }
-
-        utility::Owned<Expression> doVisit(
-            ast::ErrorExpression const& error_expression
-        ) override
-        {
-            return utility::makeOwned<ErrorExpression>(error_expression.location);
         }
 
         utility::Owned<Expression> doVisit(ast::And const& and_expression) override
@@ -739,32 +527,6 @@ struct ance::rst::Reducer::Implementation
             return result;
         }
 
-        utility::Owned<Expression> doVisit(ast::Call const& call) override
-        {
-            utility::Owned<Expression> callee = reduce(*call.callee);
-
-            utility::List<utility::Owned<Expression>> arguments;
-            for (auto& argument : call.arguments)
-            {
-                arguments.emplace_back(reduce(*argument));
-            }
-
-            return utility::makeOwned<Call>(
-                std::move(callee),
-                std::move(arguments),
-                call.location
-            );
-        }
-
-        utility::Owned<Expression> doVisit(ast::Subscript const& subscript) override
-        {
-            return utility::makeOwned<Subscript>(
-                reduce(*subscript.indexed),
-                reduce(*subscript.index),
-                subscript.location
-            );
-        }
-
         utility::Owned<Expression> doVisit(ast::Lambda const& lambda) override
         {
             SBuilder body_builder(*this);
@@ -783,12 +545,12 @@ struct ance::rst::Reducer::Implementation
             ast::ExpressionLambda const& expression_lambda
         ) override
         {
-            utility::Owned<Statement> body = wrap(toStatements(
+            utility::Owned<Statement> body = wrap(
                 utility::makeOwned<Return>(
                     reduce(*expression_lambda.body),
                     expression_lambda.location
                 )
-            ));
+            );
 
             return createLambda(
                 expression_lambda.name,
@@ -796,109 +558,6 @@ struct ance::rst::Reducer::Implementation
                 expression_lambda.return_type,
                 std::move(body),
                 expression_lambda.location
-            );
-        }
-
-        utility::Owned<Expression> doVisit(
-            ast::Intrinsic const& intrinsic_expression
-        ) override
-        {
-            utility::Owned<Expression> name = reduce(*intrinsic_expression.name);
-
-            utility::List<utility::Owned<Expression>> arguments;
-            for (auto& argument : intrinsic_expression.arguments)
-            {
-                arguments.emplace_back(reduce(*argument));
-            }
-
-            return utility::makeOwned<Intrinsic>(
-                std::move(name),
-                std::move(arguments),
-                intrinsic_expression.location
-            );
-        }
-
-        utility::Owned<Expression> doVisit(
-            ast::BlockExpression const& block_expression
-        ) override
-        {
-            SBuilder builder(*this);
-
-            for (auto& statement : block_expression.statements)
-            {
-                builder.pushReduction(*statement);
-            }
-
-            utility::Optional<utility::Owned<Expression>> result;
-            if (block_expression.result.hasValue())
-            {
-                result = reduce(**block_expression.result);
-            }
-
-            return utility::makeOwned<BlockExpression>(
-                builder.take(),
-                std::move(result),
-                block_expression.location
-            );
-        }
-
-        utility::Owned<Expression> doVisit(ast::Parenthesis const& parenthesis) override
-        {
-            return utility::makeOwned<Parenthesis>(
-                reduce(*parenthesis.contained),
-                parenthesis.location
-            );
-        }
-
-        utility::Owned<Expression> doVisit(ast::Access const& access) override
-        {
-            return utility::makeOwned<Access>(access.identifier, access.location);
-        }
-
-        utility::Owned<Expression> doVisit(ast::Here const& here) override
-        {
-            return utility::makeOwned<Here>(here.location);
-        }
-
-        utility::Owned<Expression> doVisit(ast::UnitLiteral const& unit_literal) override
-        {
-            return utility::makeOwned<UnitLiteral>(unit_literal.location);
-        }
-
-        utility::Owned<Expression> doVisit(ast::SizeLiteral const& size_literal) override
-        {
-            return utility::makeOwned<SizeLiteral>(
-                size_literal.value,
-                size_literal.location
-            );
-        }
-
-        utility::Owned<Expression> doVisit(
-            ast::FloatingPointLiteral const& floating_point_literal
-        ) override
-        {
-            return utility::makeOwned<FloatingPointLiteral>(
-                floating_point_literal.precision,
-                floating_point_literal.value,
-                floating_point_literal.location
-            );
-        }
-
-        utility::Owned<Expression> doVisit(
-            ast::StringLiteral const& string_literal
-        ) override
-        {
-            return utility::makeOwned<StringLiteral>(
-                string_literal.value,
-                string_literal.location
-            );
-        }
-
-        utility::Owned<Expression> doVisit(ast::BoolLiteral const& bool_literal) override
-        {
-            return utility::makeOwned<BoolLiteral>(
-                bool_literal.value,
-                bool_literal.location
             );
         }
 
@@ -1005,74 +664,6 @@ struct ance::rst::Reducer::Implementation
             return builder.take();
         }
 
-        utility::Owned<Expression> doVisit(
-            ast::UnaryOperation const& unary_operation
-        ) override
-        {
-            return utility::makeOwned<UnaryOperation>(
-                unary_operation.op,
-                reduce(*unary_operation.operand),
-                unary_operation.location
-            );
-        }
-
-        utility::Owned<Expression> doVisit(
-            ast::BinaryOperation const& binary_operation
-        ) override
-        {
-            return utility::makeOwned<BinaryOperation>(
-                reduce(*binary_operation.left),
-                binary_operation.op,
-                reduce(*binary_operation.right),
-                binary_operation.location
-            );
-        }
-
-        utility::Owned<Expression> doVisit(ast::TypeOf const& type_of) override
-        {
-            utility::List<utility::Owned<Expression>> expressions;
-            for (auto const& expression : type_of.expressions)
-            {
-                expressions.emplace_back(reduce(*expression));
-            }
-
-            return utility::makeOwned<TypeOf>(std::move(expressions), type_of.location);
-        }
-
-        utility::Owned<Expression> doVisit(
-            ast::ArrayTypeConstructor const& array_type
-        ) override
-        {
-            return utility::makeOwned<ArrayTypeConstructor>(
-                reduce(*array_type.element_type),
-                reduce(*array_type.length),
-                array_type.location
-            );
-        }
-
-        utility::Owned<Expression> doVisit(
-            ast::ArrayConstructor const& array_constructor
-        ) override
-        {
-            utility::Optional<utility::Owned<Expression>> element_type;
-            if (array_constructor.element_type.hasValue())
-            {
-                element_type = reduce(**array_constructor.element_type);
-            }
-
-            utility::List<utility::Owned<Expression>> elements;
-            for (auto const& element : array_constructor.elements)
-            {
-                elements.emplace_back(reduce(*element));
-            }
-
-            return utility::makeOwned<ArrayConstructor>(
-                std::move(element_type),
-                std::move(elements),
-                array_constructor.location
-            );
-        }
-
         utility::Owned<MatchCase> doVisit(ast::MatchCase const& match_case) override
         {
             utility::List<utility::Owned<Expression>> patterns;
@@ -1096,11 +687,6 @@ struct ance::rst::Reducer::Implementation
             // This is handled inside visit(ast::MatchExpression)
 
             assert(false);
-        }
-
-        void doVisit(ast::Parameter const&) override
-        {
-            std::unreachable();
         }
 
       private:
@@ -1131,7 +717,7 @@ struct ance::rst::Reducer::Implementation
         }
 
         utility::Owned<AST> ast        = utility::makeOwned<AST>(reporter_);
-        Statements          statements = ast->reduce(**parsed);
+        Statements          statements = toStatements(ast->reduce(**parsed));
 
         auto block =
             utility::makeOwned<Block>(std::move(statements), parsed.value()->location);
