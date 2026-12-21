@@ -48,14 +48,43 @@ target_include_directories(ance_compiler SYSTEM PRIVATE
 
 target_compile_definitions(ance_compiler PRIVATE ${LLVM_DEFINITIONS})
 
-set(LLD_AVAILABLE_LIBS lldCommon lldCOFF lldELF lldMachO lldMinGW lldWasm)
+target_precompile_headers(ance_compiler PRIVATE
+        <algorithm>
+        <cassert>
+        <cstdint>
+        <filesystem>
+        <format>
+        <functional>
+        <map>
+        <memory>
+        <optional>
+        <ostream>
+        <queue>
+        <ranges>
+        <set>
+        <span>
+        <sstream>
+        <stdexcept>
+        <string>
+        <string_view>
+        <tuple>
+        <unordered_map>
+        <unordered_set>
+        <utility>
+        <variant>
+        <vector>
+
+        <antlr4-runtime.h>
+
+        <llvm/ADT/APFloat.h>)
+
+llvm_map_components_to_libnames(ANCE_LLVM_LIBS support)
 
 target_link_libraries(ance_compiler
         PUBLIC ance::build_options
         PRIVATE
         antlr4_shared
-        ${LLVM_AVAILABLE_LIBS}
-        ${LLD_AVAILABLE_LIBS}
+        ${ANCE_LLVM_LIBS}
         Boost::boost Boost::locale Boost::regex
         ICU ICU::data ICU::i18n ICU::io ICU::tu ICU::uc)
 

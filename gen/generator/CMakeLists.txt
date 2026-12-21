@@ -25,6 +25,23 @@ target_include_directories(ance_generator PUBLIC
 
 target_link_libraries(ance_generator PRIVATE ance::build_options pantor::inja)
 
+target_precompile_headers(ance_generator PRIVATE
+        <algorithm>
+        <filesystem>
+        <functional>
+        <optional>
+        <set>
+        <span>
+        <stdexcept>
+        <string>
+        <string_view>
+        <utility>
+        <variant>
+        <vector>
+
+        <inja/inja.hpp>
+        <nlohmann/json.hpp>)
+
 target_compile_definitions(ance_generator PRIVATE
         ANCE_TREE_TEMPLATE_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/tree/templates"
 )

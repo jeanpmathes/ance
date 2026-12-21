@@ -3,6 +3,7 @@ target_link_libraries(ance_language_tests PRIVATE
         ance_test_utilities
         ance::build_options
         Catch2::Catch2WithMain)
+target_precompile_headers(ance_language_tests REUSE_FROM ance_test_utilities)
 
 add_subdirectory(ance)
 
