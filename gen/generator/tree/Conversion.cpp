@@ -1,10 +1,10 @@
-#include "Conversion.h"
+#include "generator/tree/Conversion.h"
 
 #include <functional>
 #include <string_view>
 
-#include "Matching.h"
-#include "utility/Strings.h"
+#include "generator/tree/Matching.h"
+#include "generator/utility/Strings.h"
 
 namespace
 {

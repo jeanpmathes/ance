@@ -1,14 +1,17 @@
-#include "Parser.ErrorHandling.h"
+#include "ance/ast/Parser.ErrorHandling.h"
 
 #include <stdexcept>
 
 #include <boost/locale/encoding_utf.hpp>
 
-#include "Diagnostics.h"
-#include "ance/core/Reporter.h"
-#include "ance/sources/SourceFile.h"
 #include "anceLexer.h"
 #include "anceParser.h"
+
+#include "ance/core/Reporter.h"
+
+#include "ance/sources/SourceFile.h"
+
+#include "ance/ast/Diagnostics.h"
 
 namespace ance::ast::parsing
 {

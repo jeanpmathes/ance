@@ -6,9 +6,10 @@
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include "SourceTest.h"
 #include "ance/core/Diagnostic.h"
 #include "ance/core/Reporter.h"
+
+#include "SourceTest.h"
 
 namespace ance::core
 {

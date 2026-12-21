@@ -1,4 +1,4 @@
-#include "Model.h"
+#include "generator/tree/Model.h"
 
 #include <algorithm>
 #include <array>
@@ -9,8 +9,8 @@
 #include <utility>
 #include <variant>
 
-#include "MemberSummaries.h"
-#include "utility/Strings.h"
+#include "generator/tree/MemberSummaries.h"
+#include "generator/utility/Strings.h"
 
 namespace
 {

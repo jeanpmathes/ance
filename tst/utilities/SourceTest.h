@@ -12,9 +12,10 @@
 #include <utility>
 #include <vector>
 
+#include "ance/utility/Owners.h"
+
 #include "ance/core/Diagnostic.h"
 #include "ance/core/Identifier.h"
-#include "ance/utility/Owners.h"
 
 namespace ance::sources
 {

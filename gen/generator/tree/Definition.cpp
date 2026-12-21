@@ -1,4 +1,4 @@
-#include "Definition.h"
+#include "generator/tree/Definition.h"
 
 #include <filesystem>
 #include <fstream>
@@ -9,11 +9,11 @@
 #include <utility>
 #include <vector>
 
-#include "Conversion.h"
-#include "Emitter.h"
-#include "Extensions.h"
-#include "Model.h"
-#include "Validation.h"
+#include "generator/tree/Conversion.h"
+#include "generator/tree/Emitter.h"
+#include "generator/tree/Extensions.h"
+#include "generator/tree/Model.h"
+#include "generator/tree/Validation.h"
 
 namespace
 {

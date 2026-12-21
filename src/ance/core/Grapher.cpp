@@ -1,9 +1,9 @@
-#include "Grapher.h"
+#include "ance/core/Grapher.h"
 
 #include <cassert>
 #include <sstream>
 
-#include "Intrinsic.h"
+#include "ance/core/Intrinsic.h"
 
 ance::core::Grapher::Grapher(std::ostream& out) : out_(out) {}
 ance::core::Grapher::~Grapher() = default;

@@ -1,6 +1,6 @@
-#include "Reducer.Implementation.h"
+#include "ance/rst/Reducer.Implementation.h"
 
-#include "Diagnostics.h"
+#include "ance/rst/Diagnostics.h"
 
 namespace ance::rst::reduction
 {

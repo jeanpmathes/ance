@@ -2,6 +2,6 @@
 #define ANCE_BBT_NODE_INC_H
 
 // Constant values are summarized through their stream insertion operator.
-#include "Value.h"
+#include "ance/bbt/Value.h"
 
 #endif

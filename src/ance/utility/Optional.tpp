@@ -1,9 +1,9 @@
 #ifndef ANCE_UTILITY_OPTIONAL_TPP
 #define ANCE_UTILITY_OPTIONAL_TPP
 
-#include "Optional.h"
-
 #include <cassert>
+
+#include "ance/utility/Optional.h"
 
 template<ance::utility::Moveable T>
 ance::utility::Optional<T>::Optional() = default;

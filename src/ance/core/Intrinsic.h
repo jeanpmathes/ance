@@ -4,8 +4,8 @@
 #include <optional>
 #include <ostream>
 
-#include "Diagnostic.h"
-#include "Identifier.h"
+#include "ance/core/Diagnostic.h"
+#include "ance/core/Identifier.h"
 
 namespace ance::core
 {

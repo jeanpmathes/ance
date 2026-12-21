@@ -1,9 +1,10 @@
 #ifndef ANCE_BBT_CONTROL_FLOW_ANALYSIS_H
 #define ANCE_BBT_CONTROL_FLOW_ANALYSIS_H
 
-#include "ance/core/Occurrence.h"
 #include "ance/utility/Containers.h"
 #include "ance/utility/Owners.h"
+
+#include "ance/core/Occurrence.h"
 
 namespace ance::bbt
 {

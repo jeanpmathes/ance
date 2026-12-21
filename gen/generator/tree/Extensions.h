@@ -1,7 +1,7 @@
 #ifndef TREE_EXTENSIONS_H
 #define TREE_EXTENSIONS_H
 
-#include "Definition.h"
+#include "generator/tree/Definition.h"
 
 namespace tree
 {

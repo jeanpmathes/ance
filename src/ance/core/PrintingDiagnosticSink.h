@@ -3,8 +3,9 @@
 
 #include <iosfwd>
 
-#include "Diagnostic.h"
 #include "ance/utility/Owners.h"
+
+#include "ance/core/Diagnostic.h"
 
 namespace ance::sources
 {

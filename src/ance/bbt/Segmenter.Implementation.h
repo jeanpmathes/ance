@@ -11,12 +11,14 @@
 #include <utility>
 #include <vector>
 
-#include "ance/core/Reporter.h"
 #include "ance/utility/Optional.h"
 #include "ance/utility/Owners.h"
 
-#include "ance/bbt/Node.h"
+#include "ance/core/Reporter.h"
+
 #include "ance/rst/Node.h"
+
+#include "ance/bbt/Node.h"
 
 namespace ance::bbt::segmentation
 {

@@ -1,8 +1,6 @@
 #ifndef TREE_DEFINITION_H
 #define TREE_DEFINITION_H
 
-#include "../Definition.h" // todo: get rid of ..
-
 #include <filesystem>
 #include <functional>
 #include <optional>
@@ -12,6 +10,8 @@
 #include <vector>
 
 #include <nlohmann/json.hpp>
+
+#include "generator/Definition.h"
 
 namespace tree
 {

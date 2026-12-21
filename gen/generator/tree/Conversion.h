@@ -6,7 +6,7 @@
 
 #include <nlohmann/json.hpp>
 
-#include "Model.h"
+#include "generator/tree/Model.h"
 
 namespace tree
 {

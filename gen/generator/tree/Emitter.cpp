@@ -1,4 +1,4 @@
-#include "Emitter.h"
+#include "generator/tree/Emitter.h"
 
 #include <stdexcept>
 #include <string>
@@ -6,7 +6,7 @@
 #include <inja/inja.hpp>
 #include <nlohmann/json.hpp>
 
-#include "utility/Strings.h"
+#include "generator/utility/Strings.h"
 
 namespace
 {

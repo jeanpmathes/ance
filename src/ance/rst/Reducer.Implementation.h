@@ -1,12 +1,14 @@
 #ifndef ANCE_RST_REDUCER_IMPLEMENTATION_H
 #define ANCE_RST_REDUCER_IMPLEMENTATION_H
 
-#include "ance/core/Reporter.h"
 #include "ance/utility/Optional.h"
 #include "ance/utility/Owners.h"
 
+#include "ance/core/Reporter.h"
+
 #include "ance/ast/Node.h"
 #include "ance/ast/RstConverter.h"
+
 #include "ance/rst/Node.h"
 
 namespace ance::rst::reduction

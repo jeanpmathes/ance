@@ -8,7 +8,7 @@
 #include <type_traits>
 #include <vector>
 
-#include "Diagnostic.h"
+#include "ance/core/Diagnostic.h"
 
 namespace ance::core
 {

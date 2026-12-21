@@ -1,12 +1,13 @@
-#include "Reducer.h"
+#include "ance/rst/Reducer.h"
+
+#include "ance/rst/Reducer.Implementation.h"
 
 #include <variant>
 
-#include "Diagnostics.h"
-#include "Printer.h"
-#include "Reducer.Implementation.h"
-
 #include "ance/ast/Parser.h"
+
+#include "ance/rst/Diagnostics.h"
+#include "ance/rst/Printer.h"
 
 struct ance::rst::Reducer::Implementation
 {

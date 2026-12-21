@@ -5,8 +5,8 @@
 #include <string>
 #include <string_view>
 
-#include "Diagnostic.h"
-#include "Location.h"
+#include "ance/core/Diagnostic.h"
+#include "ance/core/Location.h"
 
 class Storage;
 

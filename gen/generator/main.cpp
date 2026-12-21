@@ -4,8 +4,8 @@
 #include <filesystem>
 #include <iostream>
 
-#include "Definition.h"
-#include "DefinitionRegistry.h"
+#include "generator/Definition.h"
+#include "generator/DefinitionRegistry.h"
 
 int main(int const argc, char* argv[])
 {

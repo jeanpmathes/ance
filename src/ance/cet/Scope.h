@@ -9,12 +9,12 @@
 
 #include "ance/utility/Owners.h"
 
-#include "ance/bbt/Type.h"
 #include "ance/core/Identifier.h"
 #include "ance/core/Location.h"
 #include "ance/core/Reporter.h"
 
 #include "ance/bbt/Node.h"
+#include "ance/bbt/Type.h"
 #include "ance/bbt/Value.h"
 
 #include "ance/cet/Variable.h"

@@ -8,9 +8,8 @@
 #include "ance/core/Identifier.h"
 
 #include "ance/bbt/Node.h"
-
-#include "Signature.h"
-#include "Value.h"
+#include "ance/bbt/Signature.h"
+#include "ance/bbt/Value.h"
 
 namespace ance::bbt
 {

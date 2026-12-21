@@ -1,4 +1,4 @@
-#include "DefinitionRegistry.h"
+#include "generator/DefinitionRegistry.h"
 
 std::vector<Definition const*> DefinitionRegistry::definitions_;
 

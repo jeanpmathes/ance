@@ -1,7 +1,7 @@
 #ifndef TREE_MEMBERSUMMARIES_H
 #define TREE_MEMBERSUMMARIES_H
 
-#include "Model.h"
+#include "generator/tree/Model.h"
 
 namespace tree
 {

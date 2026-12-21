@@ -4,7 +4,7 @@
 #include <ostream>
 #include <string>
 
-#include "Diagnostic.h"
+#include "ance/core/Diagnostic.h"
 
 class Storage;
 

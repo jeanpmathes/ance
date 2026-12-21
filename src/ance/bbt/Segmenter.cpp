@@ -1,10 +1,12 @@
-#include "Segmenter.h"
+#include "ance/bbt/Segmenter.h"
 
-#include "Diagnostics.h"
-#include "Grapher.h"
-#include "Printer.h"
-#include "Segmenter.Implementation.h"
+#include "ance/bbt/Segmenter.Implementation.h"
+
 #include "ance/rst/Reducer.h"
+
+#include "ance/bbt/Diagnostics.h"
+#include "ance/bbt/Grapher.h"
+#include "ance/bbt/Printer.h"
 
 struct ance::bbt::Segmenter::Implementation
 {

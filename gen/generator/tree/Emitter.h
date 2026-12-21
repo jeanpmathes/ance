@@ -3,8 +3,8 @@
 
 #include <string>
 
-#include "Conversion.h"
-#include "Model.h"
+#include "generator/tree/Conversion.h"
+#include "generator/tree/Model.h"
 
 namespace tree
 {

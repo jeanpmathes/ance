@@ -20,7 +20,7 @@ set_target_properties(ance_generator PROPERTIES
 )
 
 target_include_directories(ance_generator PUBLIC
-        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${PROJECT_SOURCE_DIR}/gen
 )
 
 target_link_libraries(ance_generator PRIVATE ance::build_options pantor::inja)

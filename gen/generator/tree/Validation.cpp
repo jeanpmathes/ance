@@ -1,4 +1,4 @@
-#include "Validation.h"
+#include "generator/tree/Validation.h"
 
 #include <algorithm>
 #include <iterator>
@@ -8,7 +8,7 @@
 #include <type_traits>
 #include <utility>
 
-#include "Extensions.h"
+#include "generator/tree/Extensions.h"
 
 namespace
 {

@@ -1,4 +1,4 @@
-#include "Program.h"
+#include "ance/Program.h"
 
 #include <filesystem>
 #include <ranges>
@@ -6,11 +6,14 @@
 
 #include <boost/locale.hpp>
 
-#include "Diagnostics.h"
-#include "ance/Version.h"
-#include "ance/build/Compiler.h"
 #include "ance/core/PrintingDiagnosticSink.h"
+
 #include "ance/sources/SourceTree.h"
+
+#include "ance/build/Compiler.h"
+
+#include "ance/Diagnostics.h"
+#include "ance/Version.h"
 
 namespace ance
 {
@@ -156,9 +159,7 @@ namespace ance
 
             return exit_code;
 
-            // todo: think of a way to split the large visitors into smaller files (so one header, multiple cpp, and a private header, could split for expressions/statements/...)
-            // todo: analyze code quality after this
-
+            // todo: analyze code quality in current state
             // todo: write some related documentation for generation, repeat this note for the next step
 
             // todo: rename three letter directories to full names, and document them in code (maybe an enum)

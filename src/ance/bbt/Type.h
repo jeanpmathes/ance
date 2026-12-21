@@ -3,15 +3,15 @@
 
 #include <ostream>
 
+#include "ance/utility/Containers.h"
+#include "ance/utility/Optional.h"
+
 #include "ance/core/BinaryOperator.h"
 #include "ance/core/Identifier.h"
 #include "ance/core/UnaryOperator.h"
 #include "ance/core/VariabilityModifier.h"
 
-#include "ance/utility/Containers.h"
-#include "ance/utility/Optional.h"
-
-#include "Value.h"
+#include "ance/bbt/Value.h"
 
 namespace ance::cet
 {

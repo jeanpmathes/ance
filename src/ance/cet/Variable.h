@@ -3,8 +3,9 @@
 
 #include "ance/utility/Owners.h"
 
-#include "ance/bbt/Type.h"
 #include "ance/core/Identifier.h"
+
+#include "ance/bbt/Type.h"
 
 #include "ance/cet/Memory.h"
 

@@ -5,7 +5,7 @@
 #include <variant>
 #include <vector>
 
-#include "Definition.h"
+#include "generator/tree/Definition.h"
 
 namespace tree
 {

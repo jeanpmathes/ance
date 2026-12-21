@@ -7,7 +7,7 @@
 #include <string_view>
 #include <vector>
 
-#include "Location.h"
+#include "ance/core/Location.h"
 
 /// Opts a copyable type into being retained as a typed diagnostic parameter in compiler diagnostics.
 ///

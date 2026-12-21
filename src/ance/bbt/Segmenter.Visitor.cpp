@@ -1,11 +1,11 @@
-#include "Segmenter.Implementation.h"
+#include "ance/bbt/Segmenter.Implementation.h"
 
 #include <format>
 #include <ranges>
 #include <stack>
 
-#include "ControlFlowAnalysis.h" // todo: set more strict include conventions
-#include "Diagnostics.h"
+#include "ance/bbt/ControlFlowAnalysis.h"
+#include "ance/bbt/Diagnostics.h"
 
 namespace ance::bbt::segmentation
 {

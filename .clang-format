@@ -43,6 +43,37 @@ ContinuationIndentWidth: 4
 PackConstructorInitializers: CurrentLine
 EmptyLineBeforeAccessModifier: Always
 FixNamespaceComments: false
+IncludeBlocks: Regroup
+IncludeCategories:
+  - Regex: '^"ance/.+\.Implementation\.h"$'
+    Priority: 1
+  - Regex: '^<[a-z_]+>$'
+    Priority: 2
+  - Regex: '^<.+>$'
+    Priority: 3
+  - Regex: '^"ance[A-Z][A-Za-z]*\.h"$'
+    Priority: 4
+  - Regex: '^"ance/utility/'
+    Priority: 5
+  - Regex: '^"ance/core/'
+    Priority: 6
+  - Regex: '^"ance/sources/'
+    Priority: 7
+  - Regex: '^"ance/ast/'
+    Priority: 8
+  - Regex: '^"ance/rst/'
+    Priority: 9
+  - Regex: '^"ance/bbt/'
+    Priority: 10
+  - Regex: '^"ance/cet/'
+    Priority: 11
+  - Regex: '^"ance/build/'
+    Priority: 12
+  - Regex: '^"ance/'
+    Priority: 13
+  - Regex: '.*'
+    Priority: 14
+IncludeIsMainRegex: '$'
 IndentCaseLabels: true
 IndentPPDirectives: None
 IndentWidth: 4

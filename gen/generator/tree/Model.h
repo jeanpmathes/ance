@@ -9,7 +9,7 @@
 
 #include <nlohmann/json.hpp>
 
-#include "Definition.h"
+#include "generator/tree/Definition.h"
 
 namespace tree
 {

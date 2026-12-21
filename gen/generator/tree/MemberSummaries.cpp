@@ -1,4 +1,4 @@
-#include "MemberSummaries.h"
+#include "generator/tree/MemberSummaries.h"
 
 #include <map>
 #include <stdexcept>

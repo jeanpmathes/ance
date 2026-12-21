@@ -1,5 +1,6 @@
-#include "Definition.h"
-#include "DefinitionRegistry.h"
+#include "generator/Definition.h"
+
+#include "generator/DefinitionRegistry.h"
 
 Definition::Definition()
 {

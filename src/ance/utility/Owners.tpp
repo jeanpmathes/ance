@@ -1,7 +1,7 @@
 #ifndef ANCE_UTILITY_OWNERS_TPP
 #define ANCE_UTILITY_OWNERS_TPP
 
-#include "Owners.h"
+#include "ance/utility/Owners.h"
 
 template<typename T>
 ance::utility::Owned<T>::Owned(T& value) : value_(&value)

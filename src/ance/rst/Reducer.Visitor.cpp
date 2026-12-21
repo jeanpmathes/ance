@@ -1,10 +1,10 @@
-#include "Reducer.Implementation.h"
+#include "ance/rst/Reducer.Implementation.h"
 
 #include <format>
 #include <string>
 
-#include "Diagnostics.h"
-#include "Printer.h"
+#include "ance/rst/Diagnostics.h"
+#include "ance/rst/Printer.h"
 
 namespace ance::rst::reduction
 {

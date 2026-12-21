@@ -1,4 +1,4 @@
-#include "tree/Definition.h"
+#include "generator/tree/Definition.h"
 
 namespace
 {

@@ -6,12 +6,14 @@
 #include <boost/locale.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include "TemporaryDirectory.h"
-
-#include "ance/cet/Diagnostics.h"
 #include "ance/core/PrintingDiagnosticSink.h"
 #include "ance/core/Reporter.h"
+
 #include "ance/sources/SourceTree.h"
+
+#include "ance/cet/Diagnostics.h"
+
+#include "TemporaryDirectory.h"
 
 namespace ance::core
 {

@@ -1,10 +1,10 @@
-#include "Printer.h"
+#include "ance/ast/Printer.h"
 
 #include <ranges>
 
-#include "ance/ast/Node.h"
-
 #include "ance/core/Printer.h"
+
+#include "ance/ast/Node.h"
 
 struct ance::ast::Printer::Implementation
 {
