@@ -90,6 +90,9 @@ namespace ance::utility
             requires(!Copyable<T>);
         [[nodiscard]] T const& valueOr(T const& default_value) const
             requires(!Copyable<T>);
+        T const& valueOr(T&& default_value) const
+            requires(!Copyable<T>)
+        = delete;
 
         template<Moveable>
         friend class Optional;

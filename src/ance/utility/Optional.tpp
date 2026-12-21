@@ -2,6 +2,8 @@
 #define ANCE_UTILITY_OPTIONAL_TPP
 
 #include <cassert>
+#include <memory>
+#include <new>
 
 #include "ance/utility/Optional.h"
 
