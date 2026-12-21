@@ -1,17 +1,18 @@
 add_executable(ance_generator
-        main.cpp
         Definition.cpp
         DefinitionRegistry.cpp
+        main.cpp
+
         tree/Conversion.cpp
         tree/Definition.cpp
         tree/Emitter.cpp
         tree/Extensions.cpp
         tree/Matching.cpp
-        tree/Model.cpp
         tree/MemberSummaries.cpp
+        tree/Model.cpp
         tree/Validation.cpp
-        utility/Strings.cpp
-)
+
+        utility/Strings.cpp)
 
 set_target_properties(ance_generator PROPERTIES
         CXX_STANDARD_REQUIRED ON

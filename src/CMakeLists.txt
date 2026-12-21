@@ -1,7 +1,8 @@
 add_library(ance_compiler STATIC)
 add_library(ance::compiler ALIAS ance_compiler)
 
-add_executable(ance main.cpp)
+add_executable(ance
+        main.cpp)
 
 add_subdirectory(ance)
 add_subdirectory(grammar)

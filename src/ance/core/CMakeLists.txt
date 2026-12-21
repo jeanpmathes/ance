@@ -1,4 +1,19 @@
 target_sources(ance_compiler PRIVATE
-        Identifier.cpp Location.cpp StringStorage.cpp Grapher.cpp Context.cpp AccessModifier.cpp Occurrence.cpp VariabilityModifier.cpp Assigner.cpp
-        Reporter.cpp PrintingDiagnosticSink.cpp Printer.cpp UnaryOperator.cpp BinaryOperator.cpp Intrinsic.cpp ExecutionModifier.cpp Precision.cpp
-        TraceSummary.cpp)
+        AccessModifier.cpp
+        Assigner.cpp
+        BinaryOperator.cpp
+        Context.cpp
+        ExecutionModifier.cpp
+        Grapher.cpp
+        Identifier.cpp
+        Intrinsic.cpp
+        Location.cpp
+        Occurrence.cpp
+        Precision.cpp
+        Printer.cpp
+        PrintingDiagnosticSink.cpp
+        Reporter.cpp
+        StringStorage.cpp
+        TraceSummary.cpp
+        UnaryOperator.cpp
+        VariabilityModifier.cpp)

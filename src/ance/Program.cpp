@@ -159,7 +159,11 @@ namespace ance
             // todo: think of a way to split the large visitors into smaller files (so one header, multiple cpp, and a private header, could split for expressions/statements/...)
             // todo: analyze code quality after this
 
-            // todo: write some related documentation for this, repeat this note for the next step
+            // todo: write some related documentation for generation, repeat this note for the next step
+
+            // todo: rename three letter directories to full names, and document them in code (maybe an enum)
+            // todo: also change letters of C++ project, and the dbg directory in bld
+            // todo: have these directories: tests, sources, resources, build, records
 
             // todo: for the tests, instead of hardcoding locations for diagnostics, use something like {|#0:local|} and then one can use 0 to refer to that, should allow nesting
 

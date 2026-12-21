@@ -1,3 +1,18 @@
 target_sources(ance_compiler PRIVATE
-        Segmenter.cpp Printer.cpp Grapher.cpp Function.cpp Value.cpp Type.cpp
-        Signature.cpp IntrinsicSignature.cpp ControlFlowAnalysis.cpp)
+        ControlFlowAnalysis.cpp
+        Function.cpp
+        Grapher.cpp
+        IntrinsicSignature.cpp
+        Printer.cpp
+
+        Segmenter.cpp
+        Segmenter.BasicBlocks.cpp
+        Segmenter.Builder.cpp
+        Segmenter.Declarations.cpp
+        Segmenter.Expressions.cpp
+        Segmenter.Statements.cpp
+        Segmenter.Visitor.cpp
+
+        Signature.cpp
+        Type.cpp
+        Value.cpp)

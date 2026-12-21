@@ -8,4 +8,5 @@ add_subdirectory(bbt)
 add_subdirectory(cet)
 add_subdirectory(build)
 
-target_sources(ance_compiler PRIVATE Program.cpp)
+target_sources(ance_compiler PRIVATE
+        Program.cpp)

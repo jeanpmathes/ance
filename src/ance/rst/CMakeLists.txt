@@ -1,1 +1,3 @@
-target_sources(ance_compiler PRIVATE Reducer.cpp Printer.cpp)
+target_sources(ance_compiler PRIVATE
+        Printer.cpp
+        Reducer.cpp)
