@@ -1,4 +1,4 @@
-#include "IntrinsicsRunner.h"
+#include "Runner.Intrinsics.h"
 
 #include <algorithm>
 #include <ranges>
@@ -10,7 +10,7 @@
 #include "ance/core/Reporter.h"
 #include "ance/sources/SourceTree.h"
 
-struct ance::cet::IntrinsicsRunner::Implementation
+struct ance::cet::execution::Intrinsics::Implementation
 {
     Implementation(
         sources::SourceTree&                              source_tree,
@@ -768,7 +768,7 @@ struct ance::cet::IntrinsicsRunner::Implementation
     State state_;
 };
 
-ance::cet::IntrinsicsRunner::IntrinsicsRunner(
+ance::cet::execution::Intrinsics::Intrinsics(
     sources::SourceTree&                              source_tree,
     core::Reporter&                                   reporter,
     bbt::TypeContext&                                 type_context,
@@ -784,33 +784,33 @@ ance::cet::IntrinsicsRunner::IntrinsicsRunner(
       )
 {}
 
-ance::cet::IntrinsicsRunner::~IntrinsicsRunner() = default;
+ance::cet::execution::Intrinsics::~Intrinsics() = default;
 
-bool ance::cet::IntrinsicsRunner::Result::isPending() const
+bool ance::cet::execution::Intrinsics::Result::isPending() const
 {
     return pending_resolution.hasValue();
 }
 
-bool ance::cet::IntrinsicsRunner::Result::isFailed() const
+bool ance::cet::execution::Intrinsics::Result::isFailed() const
 {
     return !return_value_.hasValue() && !pending_resolution.hasValue();
 }
 
-ance::cet::PendingResolution const& ance::cet::IntrinsicsRunner::Result::
+ance::cet::execution::PendingResolution const& ance::cet::execution::Intrinsics::Result::
     getPending() const
 {
     assert(isPending());
     return pending_resolution.value();
 }
 
-ance::utility::Shared<ance::bbt::Value const> ance::cet::IntrinsicsRunner::Result::
+ance::utility::Shared<ance::bbt::Value const> ance::cet::execution::Intrinsics::Result::
     getResult()
 {
     assert(!isPending() && return_value_.hasValue());
     return return_value_.value();
 }
 
-ance::cet::IntrinsicsRunner::Result ance::cet::IntrinsicsRunner::run(
+ance::cet::execution::Intrinsics::Result ance::cet::execution::Intrinsics::run(
     core::Intrinsic const&                            intrinsic,
     utility::List<utility::Shared<bbt::Value const>>& arguments,
     core::Location const&                             location

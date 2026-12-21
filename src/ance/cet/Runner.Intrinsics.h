@@ -1,5 +1,5 @@
-#ifndef ANCE_CET_INTRINSICSRUNNER_H
-#define ANCE_CET_INTRINSICSRUNNER_H
+#ifndef ANCE_CET_RUNNER_INTRINSICS_H
+#define ANCE_CET_RUNNER_INTRINSICS_H
 
 #include <filesystem>
 #include <functional>
@@ -25,7 +25,7 @@ namespace ance::bbt
     class TypeContext;
 }
 
-namespace ance::cet
+namespace ance::cet::execution
 {
     /// A resolution which could not be completed, resulting in the run point being pending.
     struct PendingResolution
@@ -34,17 +34,17 @@ namespace ance::cet
         std::variant<FindResult::NotFound, FindResult::Erased> reason;
     };
 
-    class IntrinsicsRunner final
+    class Intrinsics final
     {
       public:
-        IntrinsicsRunner(
+        Intrinsics(
             sources::SourceTree&                              source_tree,
             core::Reporter&                                   reporter,
             bbt::TypeContext&                                 type_context,
             std::function<void(std::filesystem::path const&)> include
         );
 
-        ~IntrinsicsRunner();
+        ~Intrinsics();
 
         struct Result
         {

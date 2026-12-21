@@ -172,6 +172,7 @@ namespace ance
             // todo: evaluate current grammar and all it does, check if there is ambiguity
             // todo: also think about whether disallowing some expressions / allowing only some expressions as statements
             // todo: for example, in c#: Only assignment, call, increment, decrement, await, and new object expressions can be used as a statement
+            // todo: making everything expressions would be an alternative, consider if this clashes with later steps, but I think I actually was considering it in general as well
 
             // todo: think about the following idea: (really think it through and design, is a bit more complicated)
             // todo: instead of dynamic, static and then runtime, we would have stages
