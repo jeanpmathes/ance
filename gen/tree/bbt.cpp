@@ -44,6 +44,7 @@ namespace
     constexpr tree::Definition::Node     SetReturnValue {"SetReturnValue"};
 
     constexpr tree::Definition::External Value {"Value"};
+    constexpr tree::Definition::External Operation {"intrinsics::Operation"};
 }
 
 [[maybe_unused]] static tree::Definition bbt =
@@ -240,10 +241,7 @@ namespace
                     "Performs a compiler-provided operation like operators or "
                     "functions.",
                     [](auto& node) {
-                        node.attribute(
-                            tree::Definition::AttributeType::INTRINSIC,
-                            "intrinsic"
-                        );
+                        node.owned(Operation, "intrinsic");
                         node.reference(
                             Temporary,
                             "arguments",

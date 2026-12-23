@@ -6,7 +6,6 @@ target_sources(ance_compiler PRIVATE
         ExecutionModifier.cpp
         Grapher.cpp
         Identifier.cpp
-        Intrinsic.cpp
         Location.cpp
         Occurrence.cpp
         Precision.cpp

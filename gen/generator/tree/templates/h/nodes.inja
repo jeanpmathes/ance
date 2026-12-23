@@ -1,5 +1,12 @@
     {% for external_type in external_forward_declarations %}
-    class {{ external_type }};
+        {% if external_type.scope == "" %}
+    class {{ external_type.name }};
+        {% else %}
+    namespace {{ external_type.scope }}
+    {
+        class {{ external_type.name }};
+    }
+        {% endif %}
     {% endfor %}
 
     {% for node in nodes %}

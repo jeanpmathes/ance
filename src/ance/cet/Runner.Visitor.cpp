@@ -55,7 +55,25 @@ namespace ance::cet::execution
                   )
               );
           }),
-          intrinsics_(source_tree_, reporter_, type_context_, include_),
+          intrinsics_(
+              source_tree_,
+              type_context_,
+              include_,
+              [this](
+                  bbt::Signature const& signature,
+                  std::span<std::reference_wrapper<bbt::Type const> const> const
+                                                        argument_types,
+                  std::span<core::Location const> const argument_locations,
+                  core::Location const&                 location
+              ) {
+                  return expectSignature(
+                      signature,
+                      argument_types,
+                      argument_locations,
+                      location
+                  );
+              }
+          ),
           core_language_scope_(utility::makeOwned<CoreScope>(type_context)),
           project_scope_(core_language_scope_->addChildScope(
               utility::makeOwned<UnorderedScope>(*core_language_scope_, type_context)

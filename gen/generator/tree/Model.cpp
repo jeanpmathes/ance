@@ -34,7 +34,7 @@ namespace
         tree::Transfer                  transfer;
     };
 
-    constexpr std::array<AttributeSpecification, 14> ATTRIBUTE_SPECIFICATIONS {{
+    constexpr std::array<AttributeSpecification, 13> ATTRIBUTE_SPECIFICATIONS {{
         {.attribute_type = tree::Definition::AttributeType::ACCESS_MODIFIER,
          .type           = "core::AccessModifier",
          .include =
@@ -98,17 +98,29 @@ namespace
                  .path = "ance/core/VariabilityModifier.h"
              },
          .transfer = tree::Transfer::COPY_TRIVIAL},
-        {.attribute_type = tree::Definition::AttributeType::INTRINSIC,
-         .type           = "core::Intrinsic",
-         .include =
-             Include {.kind = IncludeKind::PROJECT, .path = "ance/core/Intrinsic.h"},
-         .transfer = tree::Transfer::COPY_TRIVIAL},
         {.attribute_type = tree::Definition::AttributeType::OCCURRENCE,
          .type           = "core::Occurrence",
          .include =
              Include {.kind = IncludeKind::PROJECT, .path = "ance/core/Occurrence.h"},
          .transfer = tree::Transfer::COPY_TRIVIAL},
     }};
+
+    // todo: document: records that the external type must be forward declared; a name like "a::B" declares class B inside namespace a
+    void declareExternal(std::string const& type_name, tree::Model& model)
+    {
+        std::size_t const separator = type_name.rfind("::");
+
+        if (separator == std::string::npos)
+        {
+            model.external_forward_declarations.insert({.scope = "", .name = type_name});
+            return;
+        }
+
+        model.external_forward_declarations.insert(
+            {.scope = type_name.substr(0, separator),
+             .name  = type_name.substr(separator + 2)}
+        );
+    }
 
     std::vector<std::string> splitLines(std::string const& text)
     {
@@ -199,7 +211,7 @@ namespace
         bool const is_child_node = !definition.type.is_external;
         if (!is_child_node)
         {
-            model.external_forward_declarations.insert(type_name);
+            declareExternal(type_name, model);
         }
 
         model.project_includes.insert("ance/utility/Owners.h");
@@ -246,7 +258,7 @@ namespace
 
         if (definition.type.is_external)
         {
-            model.external_forward_declarations.insert(type_name);
+            declareExternal(type_name, model);
         }
 
         switch (definition.multiplicity)

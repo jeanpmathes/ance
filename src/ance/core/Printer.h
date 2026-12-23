@@ -14,7 +14,6 @@
 namespace ance::core
 {
     class Value;
-    class Intrinsic;
 
     /// Utility to simplify implementing code printers for different trees.
     class Printer
@@ -52,7 +51,6 @@ namespace ance::core
         void print(Precision precision);
 
         /// Print an intrinsic to the output stream.
-        void print(Intrinsic intrinsic);
 
         /// Start a new line.
         void line();

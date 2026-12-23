@@ -1,6 +1,5 @@
 #include "ance/core/Printer.h"
 
-#include "ance/core/Intrinsic.h"
 
 ance::core::Printer::Printer(std::ostream& out) : out_(out) {}
 
@@ -63,12 +62,6 @@ void ance::core::Printer::print(Precision const precision)
 {
     indent();
     out_ << precision.getSuffix(); // todo: precision should provide operator<<
-}
-
-void ance::core::Printer::print(Intrinsic const intrinsic)
-{
-    indent();
-    out_ << intrinsic.toString(); // todo: intrinsic should provide operator<<
 }
 
 void ance::core::Printer::line()

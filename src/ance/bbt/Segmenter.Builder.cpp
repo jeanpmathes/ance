@@ -4,6 +4,8 @@
 
 #include "ance/bbt/Value.h"
 
+#include "ance/bbt/intrinsics/Intrinsics.h"
+
 namespace ance::bbt::segmentation
 {
     RET::Builder::Builder(RET& ret) : ret_(ret)
@@ -46,7 +48,7 @@ namespace ance::bbt::segmentation
             args.emplace_back(scope_tmp);
             args.emplace_back(identifier_tmp);
             addStatement<Intrinsic>(
-                core::Intrinsic::RESOLVE,
+                intrinsics::Resolve::make(),
                 std::move(args),
                 resolved_tmp,
                 location

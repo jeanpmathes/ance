@@ -6,7 +6,6 @@
 #include <utility>
 
 #include "ance/bbt/Function.h"
-#include "ance/bbt/IntrinsicSignature.h"
 
 #include "ance/cet/Diagnostics.h"
 #include "ance/cet/Variable.h"
@@ -119,41 +118,24 @@ namespace ance::cet::execution
 
     void BBT::doVisit(bbt::Intrinsic const& intrinsic)
     {
-        auto [signature, _] =
-            bbt::getIntrinsicSignature(intrinsic.intrinsic, type_context_);
-
-        utility::List<std::reference_wrapper<bbt::Type const>> argument_types     = {};
-        utility::List<core::Location>                          argument_locations = {};
-
-        for (auto argument : intrinsic.arguments)
-        {
-            utility::Shared<bbt::Value const> value =
-                scope().getTemporary(argument.get()).read();
-            argument_types.emplace_back(*value->type());
-            argument_locations.emplace_back(argument.get().location);
-        }
-
-        if (!expectSignature(
-                signature,
-                argument_types,
-                argument_locations,
-                intrinsic.location
-            ))
-        {
-            abort();
-            return;
-        }
-
-        utility::List<utility::Shared<bbt::Value const>> arguments = {};
+        utility::List<utility::Shared<bbt::Value const>> arguments          = {};
+        utility::List<core::Location>                    argument_locations = {};
 
         for (auto argument : intrinsic.arguments)
         {
             utility::Shared<bbt::Value const> value =
                 scope().getTemporary(argument.get()).read();
             arguments.emplace_back(deReference(value));
+            argument_locations.emplace_back(argument.get().location);
         }
 
-        auto result = intrinsics_.run(intrinsic.intrinsic, arguments, intrinsic.location);
+        auto const result = intrinsics_.run(
+            *intrinsic.intrinsic,
+            arguments,
+            argument_locations,
+            intrinsic.location,
+            reporter_
+        );
 
         if (result.isFailed())
         {

@@ -1,8 +1,10 @@
 #include "ance/bbt/Value.h"
 
 #include <algorithm>
+#include <cassert>
 #include <ranges>
 #include <sstream>
+#include <stdexcept>
 #include <utility>
 
 #include "ance/bbt/Type.h"
@@ -43,6 +45,11 @@ namespace ance::bbt
         return !equals(other);
     }
 
+    utility::Shared<Type const> Unit::staticType(TypeContext& type_context)
+    {
+        return type_context.Unit();
+    }
+
     Unit::Unit(TypeContext& type_context)
         : Value(type_context.Unit(), type_context),
           ValueBase()
@@ -61,6 +68,11 @@ namespace ance::bbt
     bool Unit::equals(Unit const&) const
     {
         return true;
+    }
+
+    utility::Shared<Type const> Bool::staticType(TypeContext& type_context)
+    {
+        return type_context.Bool();
     }
 
     Bool::Bool(bool const value, TypeContext& type_context)
@@ -87,6 +99,11 @@ namespace ance::bbt
     bool Bool::equals(Bool const& other) const
     {
         return value_ == other.value_;
+    }
+
+    utility::Shared<Type const> Size::staticType(TypeContext& type_context)
+    {
+        return type_context.Size();
     }
 
     Size::Size(size_t const value, TypeContext& type_context)
@@ -134,7 +151,19 @@ namespace ance::bbt
 
     utility::Shared<Float> Float::make(llvm::APFloat value, TypeContext& type_context)
     {
-        return utility::makeShared<Float>(std::move(value), type_context);
+        switch (core::Precision::get(value.getSemantics()))
+        {
+            case core::Precision::HALF:
+                return Half::make(std::move(value), type_context);
+            case core::Precision::SINGLE:
+                return Single::make(std::move(value), type_context);
+            case core::Precision::DOUBLE:
+                return Double::make(std::move(value), type_context);
+            case core::Precision::QUAD:
+                return Quad::make(std::move(value), type_context);
+        }
+
+        throw std::invalid_argument("Invalid precision");
     }
 
     utility::Shared<Float> Float::make(
@@ -181,6 +210,87 @@ namespace ance::bbt
         return value_ == other.value_;
     }
 
+    utility::Shared<Type const> Half::staticType(TypeContext& type_context)
+    {
+        return type_context.Float(core::Precision::HALF);
+    }
+
+    Half::Half(llvm::APFloat value, TypeContext& type_context)
+        : Value(staticType(type_context), type_context),
+          Float(std::move(value), type_context)
+    {
+        assert(
+            core::Precision::get(this->value().getSemantics()) == core::Precision::HALF
+        );
+    }
+
+    utility::Shared<Half> Half::make(llvm::APFloat value, TypeContext& type_context)
+    {
+        return utility::makeShared<Half>(std::move(value), type_context);
+    }
+
+    utility::Shared<Type const> Single::staticType(TypeContext& type_context)
+    {
+        return type_context.Float(core::Precision::SINGLE);
+    }
+
+    Single::Single(llvm::APFloat value, TypeContext& type_context)
+        : Value(staticType(type_context), type_context),
+          Float(std::move(value), type_context)
+    {
+        assert(
+            core::Precision::get(this->value().getSemantics()) == core::Precision::SINGLE
+        );
+    }
+
+    utility::Shared<Single> Single::make(llvm::APFloat value, TypeContext& type_context)
+    {
+        return utility::makeShared<Single>(std::move(value), type_context);
+    }
+
+    utility::Shared<Type const> Double::staticType(TypeContext& type_context)
+    {
+        return type_context.Float(core::Precision::DOUBLE);
+    }
+
+    Double::Double(llvm::APFloat value, TypeContext& type_context)
+        : Value(staticType(type_context), type_context),
+          Float(std::move(value), type_context)
+    {
+        assert(
+            core::Precision::get(this->value().getSemantics()) == core::Precision::DOUBLE
+        );
+    }
+
+    utility::Shared<Double> Double::make(llvm::APFloat value, TypeContext& type_context)
+    {
+        return utility::makeShared<Double>(std::move(value), type_context);
+    }
+
+    utility::Shared<Type const> Quad::staticType(TypeContext& type_context)
+    {
+        return type_context.Float(core::Precision::QUAD);
+    }
+
+    Quad::Quad(llvm::APFloat value, TypeContext& type_context)
+        : Value(staticType(type_context), type_context),
+          Float(std::move(value), type_context)
+    {
+        assert(
+            core::Precision::get(this->value().getSemantics()) == core::Precision::QUAD
+        );
+    }
+
+    utility::Shared<Quad> Quad::make(llvm::APFloat value, TypeContext& type_context)
+    {
+        return utility::makeShared<Quad>(std::move(value), type_context);
+    }
+
+    utility::Shared<Type const> Identifier::staticType(TypeContext& type_context)
+    {
+        return type_context.Identifier();
+    }
+
     Identifier::Identifier(core::Identifier const& identifier, TypeContext& type_context)
         : Value(type_context.Identifier(), type_context),
           ValueBase(),
@@ -208,6 +318,11 @@ namespace ance::bbt
     bool Identifier::equals(Identifier const& other) const
     {
         return identifier_.text() == other.identifier_.text();
+    }
+
+    utility::Shared<Type const> Location::staticType(TypeContext& type_context)
+    {
+        return type_context.Location();
     }
 
     Location::Location(core::Location const& location, TypeContext& type_context)
@@ -241,6 +356,11 @@ namespace ance::bbt
         return location_ == other.location_;
     }
 
+    utility::Shared<Type const> String::staticType(TypeContext& type_context)
+    {
+        return type_context.String();
+    }
+
     String::String(std::string value, TypeContext& type_context)
         : Value(type_context.String(), type_context),
           ValueBase(),
@@ -272,7 +392,7 @@ namespace ance::bbt
         utility::List<utility::Shared<Value const>> element_list,
         TypeContext&                                type_context
     )
-        : Value(std::move(array_type), type_context),
+        : Value(array_type, type_context),
           ValueBase(),
           elements_(std::move(element_list))
     {}
@@ -300,7 +420,7 @@ namespace ance::bbt
             result += elements_[index]->toString();
         }
 
-        result += "]";
+        result += ']';
         return result;
     }
 

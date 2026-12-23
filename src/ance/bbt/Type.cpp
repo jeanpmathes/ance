@@ -214,6 +214,11 @@ namespace ance::bbt
             binary_operator_map_ = {};
     };
 
+    utility::Shared<Type const> Type::staticType(TypeContext& type_context)
+    {
+        return type_context.Type();
+    }
+
     Type::Type(core::Identifier const& identifier)
         : implementation_(utility::makeOwned<Implementation>(identifier))
     {}
@@ -681,7 +686,7 @@ namespace ance::bbt
                 implementation_->ensureReadiness(type);
                 implementation_->ensureReadiness(Function());
 
-                std::string const type_prefix = "b";
+                std::string const type_prefix(Bool::intrinsic_prefix.view());
 
                 implementation_
                     ->addUnaryOperator(*type, type_prefix, core::UnaryOperator::NOT);
@@ -704,7 +709,7 @@ namespace ance::bbt
                 implementation_->ensureReadiness(type);
                 implementation_->ensureReadiness(Function());
 
-                std::string const type_prefix = "u";
+                std::string const type_prefix(Unit::intrinsic_prefix.view());
 
                 implementation_->addEqualityOperators(*type, type_prefix, *Bool());
             }
@@ -725,7 +730,7 @@ namespace ance::bbt
                 implementation_->ensureReadiness(type);
                 implementation_->ensureReadiness(Function());
 
-                std::string const type_prefix = "s";
+                std::string const type_prefix(Size::intrinsic_prefix.view());
 
                 implementation_->addArithmeticOperators(*type, type_prefix);
                 implementation_->addRelationalOperators(*type, type_prefix, *Bool());
@@ -774,28 +779,28 @@ namespace ance::bbt
                 return getOrCreateFloatType(
                     implementation_->float_half_type,
                     "Half",
-                    "fh"
+                    std::string(Half::intrinsic_prefix.view())
                 );
 
             case core::Precision::SINGLE:
                 return getOrCreateFloatType(
                     implementation_->float_single_type,
                     "Single",
-                    "fs"
+                    std::string(Single::intrinsic_prefix.view())
                 );
 
             case core::Precision::DOUBLE:
                 return getOrCreateFloatType(
                     implementation_->float_double_type,
                     "Double",
-                    "fd"
+                    std::string(Double::intrinsic_prefix.view())
                 );
 
             case core::Precision::QUAD:
                 return getOrCreateFloatType(
                     implementation_->float_quad_type,
                     "Quad",
-                    "fq"
+                    std::string(Quad::intrinsic_prefix.view())
                 );
         }
 
@@ -816,7 +821,7 @@ namespace ance::bbt
                 implementation_->ensureReadiness(type);
                 implementation_->ensureReadiness(Function());
 
-                std::string const type_prefix = "str";
+                std::string const type_prefix(String::intrinsic_prefix.view());
 
                 implementation_->addEqualityOperators(*type, type_prefix, *Bool());
             }
@@ -874,7 +879,7 @@ namespace ance::bbt
                 implementation_->ensureReadiness(type);
                 implementation_->ensureReadiness(Function());
 
-                std::string const type_prefix = "id";
+                std::string const type_prefix(Identifier::intrinsic_prefix.view());
 
                 implementation_->addEqualityOperators(*type, type_prefix, *Bool());
             }
@@ -907,8 +912,11 @@ namespace ance::bbt
             implementation_->type_operators_initialized = true;
             implementation_->ensureReadiness(type);
             implementation_->ensureReadiness(Function());
-            implementation_
-                ->addEqualityOperators(*implementation_->type_type.value(), "t", *Bool());
+            implementation_->addEqualityOperators(
+                *implementation_->type_type.value(),
+                std::string(Type::intrinsic_prefix.view()),
+                *Bool()
+            );
         }
 
         return type;
@@ -943,7 +951,7 @@ namespace ance::bbt
                 implementation_->ensureReadiness(type);
                 implementation_->ensureReadiness(Function());
 
-                std::string const type_prefix = "loc";
+                std::string const type_prefix(Location::intrinsic_prefix.view());
 
                 implementation_->addEqualityOperators(*type, type_prefix, *Bool());
             }

@@ -1,10 +1,9 @@
 #ifndef ANCE_BBT_TYPE_H
 #define ANCE_BBT_TYPE_H
 
-#include <ostream>
-
 #include "ance/utility/Containers.h"
 #include "ance/utility/Optional.h"
+#include "ance/utility/StringLiteral.h"
 
 #include "ance/core/BinaryOperator.h"
 #include "ance/core/Identifier.h"
@@ -28,9 +27,12 @@ namespace ance::bbt
     class Type : public virtual Value
     {
       public:
+        static constexpr utility::StringLiteral intrinsic_prefix = "t";
+        static utility::Shared<Type const>      staticType(TypeContext& type_context);
+
         /// Creates a new type.
         /// \param identifier The identifier of the type.
-        Type(core::Identifier const& identifier);
+        explicit Type(core::Identifier const& identifier);
 
         /// Creates a new numeric type with binary operator functions.
         /// \param identifier The identifier of the type.

@@ -82,7 +82,6 @@ namespace tree
             UNARY_OPERATOR,
             BINARY_OPERATOR,
             VARIABILITY_MODIFIER,
-            INTRINSIC,
             OCCURRENCE
         };
 

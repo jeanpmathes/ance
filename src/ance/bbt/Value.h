@@ -9,6 +9,7 @@
 
 #include "ance/utility/Containers.h"
 #include "ance/utility/Owners.h"
+#include "ance/utility/StringLiteral.h"
 
 #include "ance/core/Identifier.h"
 #include "ance/core/Location.h"
@@ -96,6 +97,9 @@ namespace ance::bbt
     class Unit final : public ValueBase<Unit>
     {
       public:
+        static constexpr utility::StringLiteral intrinsic_prefix = "u";
+        static utility::Shared<Type const>      staticType(TypeContext& type_context);
+
         explicit Unit(TypeContext& type_context);
 
         static utility::Shared<Unit> make(TypeContext& type_context);
@@ -109,6 +113,9 @@ namespace ance::bbt
     class Bool final : public ValueBase<Bool>
     {
       public:
+        static constexpr utility::StringLiteral intrinsic_prefix = "b";
+        static utility::Shared<Type const>      staticType(TypeContext& type_context);
+
         Bool(bool value, TypeContext& type_context);
 
         static utility::Shared<Bool> make(bool value, TypeContext& type_context);
@@ -126,6 +133,9 @@ namespace ance::bbt
     class Size final : public ValueBase<Size>
     {
       public:
+        static constexpr utility::StringLiteral intrinsic_prefix = "s";
+        static utility::Shared<Type const>      staticType(TypeContext& type_context);
+
         Size(size_t value, TypeContext& type_context);
 
         static utility::Shared<Size> make(size_t value, TypeContext& type_context);
@@ -144,11 +154,12 @@ namespace ance::bbt
         size_t value_;
     };
 
-    class Float final : public ValueBase<Float>
+    class Float : public ValueBase<Float>
     {
-      public:
+      protected:
         Float(llvm::APFloat value, TypeContext& type_context);
 
+      public:
         static utility::Shared<Float> make(
             llvm::APFloat value,
             TypeContext&  type_context
@@ -174,11 +185,72 @@ namespace ance::bbt
         llvm::APFloat value_;
     };
 
+    class Half final : public Float
+    {
+      public:
+        static constexpr utility::StringLiteral intrinsic_prefix = "fh";
+        static utility::Shared<Type const>      staticType(TypeContext& type_context);
+
+        Half(llvm::APFloat value, TypeContext& type_context);
+
+        static utility::Shared<Half> make(llvm::APFloat value, TypeContext& type_context);
+
+        ~Half() override = default;
+    };
+
+    class Single final : public Float
+    {
+      public:
+        static constexpr utility::StringLiteral intrinsic_prefix = "fs";
+        static utility::Shared<Type const>      staticType(TypeContext& type_context);
+
+        Single(llvm::APFloat value, TypeContext& type_context);
+
+        static utility::Shared<Single> make(
+            llvm::APFloat value,
+            TypeContext&  type_context
+        );
+
+        ~Single() override = default;
+    };
+
+    class Double final : public Float
+    {
+      public:
+        static constexpr utility::StringLiteral intrinsic_prefix = "fd";
+        static utility::Shared<Type const>      staticType(TypeContext& type_context);
+
+        Double(llvm::APFloat value, TypeContext& type_context);
+
+        static utility::Shared<Double> make(
+            llvm::APFloat value,
+            TypeContext&  type_context
+        );
+
+        ~Double() override = default;
+    };
+
+    class Quad final : public Float
+    {
+      public:
+        static constexpr utility::StringLiteral intrinsic_prefix = "fq";
+        static utility::Shared<Type const>      staticType(TypeContext& type_context);
+
+        Quad(llvm::APFloat value, TypeContext& type_context);
+
+        static utility::Shared<Quad> make(llvm::APFloat value, TypeContext& type_context);
+
+        ~Quad() override = default;
+    };
+
     class Identifier final
         : public ValueBase<
               Identifier> // todo: try to make the core::Identifier a value in some way
     {
       public:
+        static constexpr utility::StringLiteral intrinsic_prefix = "id";
+        static utility::Shared<Type const>      staticType(TypeContext& type_context);
+
         Identifier(core::Identifier const& identifier, TypeContext& type_context);
 
         static utility::Shared<Identifier> make(
@@ -199,6 +271,9 @@ namespace ance::bbt
     class Location final : public ValueBase<Location>
     {
       public:
+        static constexpr utility::StringLiteral intrinsic_prefix = "loc";
+        static utility::Shared<Type const>      staticType(TypeContext& type_context);
+
         explicit Location(core::Location const& location, TypeContext& type_context);
 
         static utility::Shared<Location> make(
@@ -219,6 +294,9 @@ namespace ance::bbt
     class String final : public ValueBase<String>
     {
       public:
+        static constexpr utility::StringLiteral intrinsic_prefix = "str";
+        static utility::Shared<Type const>      staticType(TypeContext& type_context);
+
         String(std::string value, TypeContext& type_context);
 
         static utility::Shared<String> make(std::string value, TypeContext& type_context);

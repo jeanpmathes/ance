@@ -203,7 +203,7 @@ struct ance::bbt::Printer::Implementation
             print(" ");
             print(core::Assigner::MOVE_ASSIGNMENT);
             print(" intrinsic ");
-            print(intrinsic.intrinsic);
+            print(intrinsic.intrinsic->toString());
             print(" (");
 
             for (size_t const index :

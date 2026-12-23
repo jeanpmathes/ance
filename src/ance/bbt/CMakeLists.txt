@@ -1,8 +1,9 @@
+add_subdirectory(intrinsics)
+
 target_sources(ance_compiler PRIVATE
         ControlFlowAnalysis.cpp
         Function.cpp
         Grapher.cpp
-        IntrinsicSignature.cpp
         Printer.cpp
 
         Segmenter.cpp

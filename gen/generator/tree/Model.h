@@ -1,6 +1,7 @@
 #ifndef TREE_MODEL_H
 #define TREE_MODEL_H
 
+#include <compare>
 #include <optional>
 #include <set>
 #include <string>
@@ -179,6 +180,21 @@ namespace tree
         node_indices
     )
 
+    // todo: document: an external type to forward declare; the scope is the namespace inside the tree namespace, empty for none
+    struct ExternalForwardDeclaration
+    {
+        std::string scope;
+        std::string name;
+
+        auto operator<=>(ExternalForwardDeclaration const& other) const = default;
+    };
+
+    NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_ONLY_SERIALIZE(
+        ExternalForwardDeclaration,
+        scope,
+        name
+    )
+
     struct Model
     {
         std::string              name;
@@ -187,7 +203,7 @@ namespace tree
         std::vector<std::size_t> top_level_node_indices;
         std::set<std::string>    standard_includes;
         std::set<std::string>    project_includes;
-        std::set<std::string>    external_forward_declarations;
+        std::set<ExternalForwardDeclaration> external_forward_declarations;
     };
 
     NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_ONLY_SERIALIZE(

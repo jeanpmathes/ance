@@ -15,6 +15,10 @@ namespace ance::cet
     class ScopeRef final : public bbt::ValueBase<ScopeRef>
     {
       public:
+        static utility::Shared<bbt::Type const> staticType(
+            bbt::TypeContext& type_context
+        );
+
         ScopeRef(Scope& scope, bbt::TypeContext& type_context);
 
         static utility::Shared<ScopeRef> make(
@@ -33,6 +37,10 @@ namespace ance::cet
     class VariableRef final : public bbt::ValueBase<VariableRef>
     {
       public:
+        static utility::Shared<bbt::Type const> staticType(
+            bbt::TypeContext& type_context
+        );
+
         VariableRef(Variable& variable, bbt::TypeContext& type_context);
 
         static utility::Shared<VariableRef> make(

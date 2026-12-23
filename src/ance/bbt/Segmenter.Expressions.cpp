@@ -7,6 +7,8 @@
 
 #include "ance/bbt/Value.h"
 
+#include "ance/bbt/intrinsics/Intrinsics.h"
+
 namespace ance::bbt::segmentation
 {
     Result RET::doVisit(rst::ErrorExpression const& error)
@@ -41,7 +43,7 @@ namespace ance::bbt::segmentation
         }
 
         builder.addStatement<Intrinsic>(
-            core::Intrinsic::CALL_INTRINSIC,
+            intrinsics::CallIntrinsic::make(),
             std::move(arguments),
             destination(),
             intrinsic.location
@@ -349,7 +351,7 @@ namespace ance::bbt::segmentation
             resolve_args.emplace_back(operator_scope_tmp);
             resolve_args.emplace_back(operator_function_identifier_tmp);
             builder.addStatement<Intrinsic>(
-                core::Intrinsic::RESOLVE,
+                intrinsics::Resolve::make(),
                 std::move(resolve_args),
                 operator_resolved_tmp,
                 unary_operation.location
@@ -465,7 +467,7 @@ namespace ance::bbt::segmentation
             resolve_args.emplace_back(operator_scope_tmp);
             resolve_args.emplace_back(operator_function_identifier_tmp);
             builder.addStatement<Intrinsic>(
-                core::Intrinsic::RESOLVE,
+                intrinsics::Resolve::make(),
                 std::move(resolve_args),
                 operator_resolved_tmp,
                 binary_operation.location

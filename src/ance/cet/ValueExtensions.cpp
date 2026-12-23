@@ -9,6 +9,11 @@
 
 namespace ance::cet
 {
+    utility::Shared<bbt::Type const> ScopeRef::staticType(bbt::TypeContext& type_context)
+    {
+        return type_context.ScopeRef();
+    }
+
     ScopeRef::ScopeRef(Scope& scope, bbt::TypeContext& type_context)
         : Value(type_context.ScopeRef(), type_context),
           ValueBase(),
@@ -33,6 +38,13 @@ namespace ance::cet
     bool ScopeRef::equals(ScopeRef const& other) const
     {
         return &scope_ == &other.scope_;
+    }
+
+    utility::Shared<bbt::Type const> VariableRef::staticType(
+        bbt::TypeContext& type_context
+    )
+    {
+        return type_context.VariableRef();
     }
 
     VariableRef::VariableRef(Variable& variable, bbt::TypeContext& type_context)

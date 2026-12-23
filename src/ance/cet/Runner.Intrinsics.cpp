@@ -1,823 +1,629 @@
 #include "ance/cet/Runner.Intrinsics.h"
 
-#include <algorithm>
-#include <ranges>
+#include <concepts>
+#include <span>
+#include <utility>
+
+#include "ance/utility/Optional.h"
+#include "ance/utility/TypeList.h"
 
 #include "ance/core/Reporter.h"
 
 #include "ance/sources/SourceTree.h"
 
-#include "ance/bbt/IntrinsicSignature.h"
+#include "ance/bbt/Function.h"
+#include "ance/bbt/Signature.h"
 #include "ance/bbt/Type.h"
+
+#include "ance/bbt/intrinsics/Declaration.h"
+#include "ance/bbt/intrinsics/Intrinsics.h"
 
 #include "ance/cet/Diagnostics.h"
 #include "ance/cet/ValueExtensions.h"
+
+namespace ance::cet::execution
+{
+    namespace
+    {
+        template<typename T>
+        concept FloatValue = std::derived_from<T, bbt::Float>;
+    }
+}
 
 struct ance::cet::execution::Intrinsics::Implementation
 {
     Implementation(
         sources::SourceTree&                              source_tree,
-        core::Reporter&                                   reporter,
         bbt::TypeContext&                                 type_context,
-        std::function<void(std::filesystem::path const&)> include
+        std::function<void(std::filesystem::path const&)> include,
+        std::function<bool(
+            bbt::Signature const&,
+            std::span<std::reference_wrapper<bbt::Type const> const>,
+            std::span<core::Location const>,
+            core::Location const&
+        )>                                                expect_signature
     )
         : source_tree_(source_tree),
-          reporter_(reporter),
           type_context_(type_context),
-          include_(std::move(include))
+          include_(std::move(include)),
+          expect_signature_(std::move(expect_signature))
     {}
 
-    struct State
+    struct Call
     {
-        core::Location location = core::Location::project();
-        utility::List<utility::Shared<bbt::Value const>>*   arguments = nullptr;
-        utility::Optional<utility::Shared<bbt::Type const>> expected_return_type =
-            std::nullopt;
-
-        utility::Optional<utility::Shared<bbt::Value const>> return_value_ = std::nullopt;
-        utility::Optional<PendingResolution> pending_resolution            = std::nullopt;
-        bool                                 aborted                       = false;
+        core::Location                         location;
+        std::span<core::Location const>        argument_locations;
+        std::reference_wrapper<core::Reporter> reporter;
     };
 
-    Result run(
-        core::Intrinsic const&                            intrinsic,
+    Result<bbt::Value> run(
+        bbt::intrinsics::Operation const                  intrinsic,
         utility::List<utility::Shared<bbt::Value const>>& arguments,
-        core::Location const&                             location
+        std::span<core::Location const> const             argument_locations,
+        core::Location const&                             location,
+        core::Reporter&                                   reporter
     )
     {
-        auto [signature, return_type] =
-            bbt::getIntrinsicSignature(intrinsic, type_context_);
+        return intrinsic.visit([&]<typename Intrinsic>() {
+            return runIntrinsic<Intrinsic>(
+                arguments,
+                argument_locations,
+                location,
+                reporter
+            );
+        });
+    }
 
-        state_ = State {
-            .location             = location,
-            .arguments            = &arguments,
-            .expected_return_type = return_type,
-            .return_value_        = std::nullopt,
-            .pending_resolution   = std::nullopt
+    template<bbt::intrinsics::Intrinsic Intrinsic>
+    Result<bbt::Value> runIntrinsic(
+        utility::List<utility::Shared<bbt::Value const>>& arguments,
+        std::span<core::Location const> const             argument_locations,
+        core::Location const&                             location,
+        core::Reporter&                                   reporter
+    )
+    {
+        utility::List<std::reference_wrapper<bbt::Type const>> argument_types;
+        for (auto const& argument : arguments)
+            argument_types.emplace_back(*argument->type());
+
+        if (!expect_signature_(
+                Intrinsic::signature(type_context_),
+                argument_types,
+                argument_locations,
+                location
+            ))
+            return Abort {};
+
+        utility::Optional<Call> const outer_call = call_;
+        call_                                    = Call {
+            .location           = location,
+            .argument_locations = argument_locations,
+            .reporter           = reporter
         };
 
-        if (signature.isVariadic())
-        {
-            assert(arguments.size() >= signature.parameters().size());
-        }
-        else
-        {
-            assert(arguments.size() == signature.parameters().size());
-        }
-
-        auto const argument_types =
-            arguments
-            | std::views::transform([](auto const& argument) -> bbt::Type const& {
-                  return *argument->type();
-              });
-        auto const parameter_types =
-            signature.parameters()
-            | std::views::transform([](auto const& parameter) -> bbt::Type const& {
-                  return *parameter.type;
-              });
-
-        assert(
-            std::ranges::equal(
-                argument_types | std::views::take(parameter_types.size()),
-                parameter_types
-            )
+        Result<typename Intrinsic::ReturnType> result = executeWithArguments<Intrinsic>(
+            arguments,
+            typename Intrinsic::ParameterList {},
+            std::make_index_sequence<Intrinsic::ParameterList::size> {}
         );
 
-        switch (intrinsic.value())
-        {
-            case core::Intrinsic::NO_OPERATION:
-                runNoOp();
-                break;
-            case core::Intrinsic::DECLARE:
-                runDeclare();
-                break;
-            case core::Intrinsic::RESOLVE:
-                runResolve();
-                break;
-            case core::Intrinsic::ERASE:
-                runErase();
-                break;
-            case core::Intrinsic::GET_PARENT:
-                runGetParent();
-                break;
-            case core::Intrinsic::LOG:
-                runLog();
-                break;
-            case core::Intrinsic::B_2_STR:
-                runB2Str();
-                break;
-            case core::Intrinsic::S_2_STR:
-            case core::Intrinsic::FH_2_STR:
-            case core::Intrinsic::FS_2_STR:
-            case core::Intrinsic::FD_2_STR:
-            case core::Intrinsic::FQ_2_STR:
-                runAny2Str();
-                break;
-            case core::Intrinsic::BOOL_NOT:
-                runBoolNot();
-                break;
-            case core::Intrinsic::INCLUDE:
-                runInclude();
-                break;
-            case core::Intrinsic::CALL_INTRINSIC:
-                runCallIntrinsic();
-                break;
-
-            case core::Intrinsic::SIZE_ADD:
-                runSizeAdd();
-                break;
-            case core::Intrinsic::SIZE_SUB:
-                runSizeSub();
-                break;
-            case core::Intrinsic::SIZE_MUL:
-                runSizeMul();
-                break;
-            case core::Intrinsic::SIZE_DIV:
-                runSizeDiv();
-                break;
-            case core::Intrinsic::SIZE_REM:
-                runSizeRem();
-                break;
-            case core::Intrinsic::SIZE_BITNOT:
-                runSizeBitNot();
-                break;
-            case core::Intrinsic::SIZE_LT:
-                runSizeLt();
-                break;
-            case core::Intrinsic::SIZE_LE:
-                runSizeLe();
-                break;
-            case core::Intrinsic::SIZE_GT:
-                runSizeGt();
-                break;
-            case core::Intrinsic::SIZE_GE:
-                runSizeGe();
-                break;
-            case core::Intrinsic::SIZE_EQ:
-                runSizeEq();
-                break;
-            case core::Intrinsic::SIZE_NE:
-                runSizeNe();
-                break;
-
-            case core::Intrinsic::HALF_ADD:
-                runFloatAdd(core::Precision::HALF);
-                break;
-            case core::Intrinsic::HALF_SUB:
-                runFloatSub(core::Precision::HALF);
-                break;
-            case core::Intrinsic::HALF_MUL:
-                runFloatMul(core::Precision::HALF);
-                break;
-            case core::Intrinsic::HALF_DIV:
-                runFloatDiv(core::Precision::HALF);
-                break;
-            case core::Intrinsic::HALF_REM:
-                runFloatRem(core::Precision::HALF);
-                break;
-            case core::Intrinsic::HALF_NEG:
-                runFloatNeg(core::Precision::HALF);
-                break;
-            case core::Intrinsic::HALF_LT:
-                runFloatLt(core::Precision::HALF);
-                break;
-            case core::Intrinsic::HALF_LE:
-                runFloatLe(core::Precision::HALF);
-                break;
-            case core::Intrinsic::HALF_GT:
-                runFloatGt(core::Precision::HALF);
-                break;
-            case core::Intrinsic::HALF_GE:
-                runFloatGe(core::Precision::HALF);
-                break;
-            case core::Intrinsic::HALF_EQ:
-                runFloatEq(core::Precision::HALF);
-                break;
-            case core::Intrinsic::HALF_NE:
-                runFloatNe(core::Precision::HALF);
-                break;
-
-            case core::Intrinsic::SINGLE_ADD:
-                runFloatAdd(core::Precision::SINGLE);
-                break;
-            case core::Intrinsic::SINGLE_SUB:
-                runFloatSub(core::Precision::SINGLE);
-                break;
-            case core::Intrinsic::SINGLE_MUL:
-                runFloatMul(core::Precision::SINGLE);
-                break;
-            case core::Intrinsic::SINGLE_DIV:
-                runFloatDiv(core::Precision::SINGLE);
-                break;
-            case core::Intrinsic::SINGLE_REM:
-                runFloatRem(core::Precision::SINGLE);
-                break;
-            case core::Intrinsic::SINGLE_NEG:
-                runFloatNeg(core::Precision::SINGLE);
-                break;
-            case core::Intrinsic::SINGLE_LT:
-                runFloatLt(core::Precision::SINGLE);
-                break;
-            case core::Intrinsic::SINGLE_LE:
-                runFloatLe(core::Precision::SINGLE);
-                break;
-            case core::Intrinsic::SINGLE_GT:
-                runFloatGt(core::Precision::SINGLE);
-                break;
-            case core::Intrinsic::SINGLE_GE:
-                runFloatGe(core::Precision::SINGLE);
-                break;
-            case core::Intrinsic::SINGLE_EQ:
-                runFloatEq(core::Precision::SINGLE);
-                break;
-            case core::Intrinsic::SINGLE_NE:
-                runFloatNe(core::Precision::SINGLE);
-                break;
-
-            case core::Intrinsic::DOUBLE_ADD:
-                runFloatAdd(core::Precision::DOUBLE);
-                break;
-            case core::Intrinsic::DOUBLE_SUB:
-                runFloatSub(core::Precision::DOUBLE);
-                break;
-            case core::Intrinsic::DOUBLE_MUL:
-                runFloatMul(core::Precision::DOUBLE);
-                break;
-            case core::Intrinsic::DOUBLE_DIV:
-                runFloatDiv(core::Precision::DOUBLE);
-                break;
-            case core::Intrinsic::DOUBLE_REM:
-                runFloatRem(core::Precision::DOUBLE);
-                break;
-            case core::Intrinsic::DOUBLE_NEG:
-                runFloatNeg(core::Precision::DOUBLE);
-                break;
-            case core::Intrinsic::DOUBLE_LT:
-                runFloatLt(core::Precision::DOUBLE);
-                break;
-            case core::Intrinsic::DOUBLE_LE:
-                runFloatLe(core::Precision::DOUBLE);
-                break;
-            case core::Intrinsic::DOUBLE_GT:
-                runFloatGt(core::Precision::DOUBLE);
-                break;
-            case core::Intrinsic::DOUBLE_GE:
-                runFloatGe(core::Precision::DOUBLE);
-                break;
-            case core::Intrinsic::DOUBLE_EQ:
-                runFloatEq(core::Precision::DOUBLE);
-                break;
-            case core::Intrinsic::DOUBLE_NE:
-                runFloatNe(core::Precision::DOUBLE);
-                break;
-
-            case core::Intrinsic::QUAD_ADD:
-                runFloatAdd(core::Precision::QUAD);
-                break;
-            case core::Intrinsic::QUAD_SUB:
-                runFloatSub(core::Precision::QUAD);
-                break;
-            case core::Intrinsic::QUAD_MUL:
-                runFloatMul(core::Precision::QUAD);
-                break;
-            case core::Intrinsic::QUAD_DIV:
-                runFloatDiv(core::Precision::QUAD);
-                break;
-            case core::Intrinsic::QUAD_REM:
-                runFloatRem(core::Precision::QUAD);
-                break;
-            case core::Intrinsic::QUAD_NEG:
-                runFloatNeg(core::Precision::QUAD);
-                break;
-            case core::Intrinsic::QUAD_LT:
-                runFloatLt(core::Precision::QUAD);
-                break;
-            case core::Intrinsic::QUAD_LE:
-                runFloatLe(core::Precision::QUAD);
-                break;
-            case core::Intrinsic::QUAD_GT:
-                runFloatGt(core::Precision::QUAD);
-                break;
-            case core::Intrinsic::QUAD_GE:
-                runFloatGe(core::Precision::QUAD);
-                break;
-            case core::Intrinsic::QUAD_EQ:
-                runFloatEq(core::Precision::QUAD);
-                break;
-            case core::Intrinsic::QUAD_NE:
-                runFloatNe(core::Precision::QUAD);
-                break;
-
-            case core::Intrinsic::BOOL_EQ:
-            case core::Intrinsic::UNIT_EQ:
-            case core::Intrinsic::STRING_EQ:
-            case core::Intrinsic::IDENTIFIER_EQ:
-            case core::Intrinsic::LOCATION_EQ:
-            case core::Intrinsic::TYPE_EQ:
-                runValueEquality(false);
-                break;
-            case core::Intrinsic::BOOL_NE:
-            case core::Intrinsic::UNIT_NE:
-            case core::Intrinsic::STRING_NE:
-            case core::Intrinsic::IDENTIFIER_NE:
-            case core::Intrinsic::LOCATION_NE:
-            case core::Intrinsic::TYPE_NE:
-                runValueEquality(true);
-                break;
-        }
-
-        assert(
-            state_.return_value_.hasValue() || state_.pending_resolution.hasValue()
-            || state_.aborted
-        );
-
-        Result result {
-            .return_value_      = std::move(state_.return_value_),
-            .pending_resolution = std::move(state_.pending_resolution)
-        };
-
-        state_ = State {};
+        call_ = outer_call;
 
         return result;
     }
 
-    static void runNoOp()
+    template<bbt::intrinsics::ParameterDeclaration Parameter>
+    static auto getArgument(
+        utility::List<utility::Shared<bbt::Value const>> const& arguments,
+        size_t const                                            index
+    )
+    {
+        if constexpr (bbt::intrinsics::VariadicParameter<Parameter>)
+            return std::span(arguments).subspan(index);
+        else return arguments.at(index).as<typename Parameter::Type>();
+    }
+
+    template<
+        bbt::intrinsics::Intrinsic Intrinsic,
+        typename... Parameters,
+        size_t... Indices>
+    Result<typename Intrinsic::ReturnType> executeWithArguments(
+        utility::List<utility::Shared<bbt::Value const>> const& arguments,
+        utility::TypeList<Parameters...>,
+        std::index_sequence<Indices...>
+    )
+    {
+        return execute(Intrinsic {}, getArgument<Parameters>(arguments, Indices)...);
+    }
+
+    [[nodiscard]] Result<bbt::Unit> execute(bbt::intrinsics::NoOperation) const
     {
         // Do nothing.
+        return bbt::Unit::make(type_context_);
     }
 
-    void runDeclare()
+    [[nodiscard]] Result<VariableRef> execute(
+        bbt::intrinsics::Declare,
+        utility::Shared<ScopeRef const> const&        scope,
+        utility::Shared<bbt::Identifier const> const& identifier,
+        utility::Shared<bbt::Bool const> const&       is_variable,
+        utility::Shared<bbt::Type const> const&       type
+    ) const
     {
-        Scope&                  scope = state_.arguments->at(0)->as<ScopeRef>().value();
-        core::Identifier const& identifier =
-            state_.arguments->at(1)->as<bbt::Identifier>().value();
-        bool const is_variable = state_.arguments->at(2)->as<bbt::Bool>().value();
-        utility::Shared<bbt::Type const> type = state_.arguments->at(3).as<bbt::Type>();
+        auto variable = scope->value().declare(
+            identifier->value(),
+            type,
+            is_variable->value(),
+            call_->location,
+            reporter()
+        );
 
-        auto variable =
-            scope.declare(identifier, type, is_variable, state_.location, reporter_);
+        if (!variable.hasValue()) return Abort {};
 
-        if (variable.hasValue())
-        {
-            setResult(std::move(*variable));
-        }
-        else
-        {
-            abort();
-        }
+        return variable.value().as<VariableRef>();
     }
 
-    void runResolve()
+    [[nodiscard]] static Result<VariableRef> execute(
+        bbt::intrinsics::Resolve,
+        utility::Shared<ScopeRef const> const&        scope,
+        utility::Shared<bbt::Identifier const> const& identifier
+    )
     {
-        Scope&                  scope = state_.arguments->at(0)->as<ScopeRef>().value();
-        core::Identifier const& identifier =
-            state_.arguments->at(1)->as<bbt::Identifier>().value();
+        auto [variable, status, reason] = scope->value().find(identifier->value());
 
-        auto [variable, status, reason] = scope.find(identifier);
+        if (status != FindResult::Status::FOUND)
+            return PendingResolution {
+                .identifier = identifier->value(),
+                .reason     = reason
+            };
 
-        if (status == FindResult::Status::FOUND)
-        {
-            setResult(std::move(variable.value()));
-        }
-        else
-        {
-            setPending(PendingResolution {.identifier = identifier, .reason = reason});
-        }
+        return variable.value().as<VariableRef>();
     }
 
-    void runErase()
+    [[nodiscard]] Result<bbt::Unit> execute(
+        bbt::intrinsics::Erase,
+        utility::Shared<ScopeRef const> const&        scope,
+        utility::Shared<bbt::Identifier const> const& identifier
+    ) const
     {
-        Scope&                  scope = state_.arguments->at(0)->as<ScopeRef>().value();
-        core::Identifier const& identifier =
-            state_.arguments->at(1)->as<bbt::Identifier>().value();
-
-        switch (EraseResult const result = scope.erase(identifier); result)
+        switch (EraseResult const result = scope->value().erase(identifier->value());
+                result)
         {
             case EraseResult::OK:
-                setResult(bbt::Unit::make(type_context_));
-                break;
+                return bbt::Unit::make(type_context_);
 
             case EraseResult::NOT_FOUND:
-                setPending(
-                    PendingResolution {
-                        .identifier = identifier,
-                        .reason     = FindResult::NotFound {}
-                    }
-                );
-                break;
+                return PendingResolution {
+                    .identifier = identifier->value(),
+                    .reason     = FindResult::NotFound {}
+                };
 
             case EraseResult::IS_OUTER:
-                reporter_.error(diagnostics::CannotEraseOuterName, identifier.location())
-                    << "Erase of " << identifier
-                    << " which is declared in an outer scope";
-                abort();
-                break;
+                reporter().error(
+                    diagnostics::CannotEraseOuterName,
+                    identifier->value().location()
+                ) << "Erase of "
+                  << identifier->value() << " which is declared in an outer scope";
+                return Abort {};
+
             case EraseResult::IS_NOT_ORDERED:
-                reporter_.error(diagnostics::EraseInUnorderedScope, state_.location)
+                reporter().error(diagnostics::EraseInUnorderedScope, call_->location)
                     << "Erase in an unordered scope";
-                abort();
-                break;
+                return Abort {};
         }
+
+        return Abort {};
     }
 
-    void runGetParent()
+    [[nodiscard]] Result<ScopeRef> execute(
+        bbt::intrinsics::GetParent,
+        utility::Shared<ScopeRef const> const& scope
+    ) const
     {
-        Scope const& scope = state_.arguments->at(0)->as<ScopeRef>().value();
-
-        if (scope.parent() == nullptr)
+        if (scope->value().parent() == nullptr)
         {
-            reporter_.error(diagnostics::ScopeHasNoParent, state_.location)
+            reporter().error(diagnostics::ScopeHasNoParent, call_->location)
                 << "Scope has no parent";
-            abort();
-            return;
+            return Abort {};
         }
 
-        setResult(ScopeRef::make(*scope.parent(), type_context_));
+        return ScopeRef::make(*scope->value().parent(), type_context_);
     }
 
-    void runLog()
+    [[nodiscard]] Result<bbt::Unit> execute(
+        bbt::intrinsics::Log,
+        utility::Shared<bbt::String const> const&   message,
+        utility::Shared<bbt::Location const> const& location
+    ) const
     {
-        std::string const&    value = state_.arguments->at(0)->as<bbt::String>().value();
-        core::Location const& location =
-            state_.arguments->at(1)->as<bbt::Location>().value();
+        reporter().info(diagnostics::Log, location->value()) << message->value();
 
-        reporter_.info(diagnostics::Log, location) << value;
-
-        setResult(bbt::Unit::make(type_context_));
+        return bbt::Unit::make(type_context_);
     }
 
-    void runB2Str()
+    template<typename Converted>
+    [[nodiscard]] Result<bbt::String> execute(
+        bbt::intrinsics::ToString<Converted>,
+        utility::Shared<Converted const> const& value
+    ) const
     {
-        bool const value = state_.arguments->at(0)->as<bbt::Bool>().value();
-
-        setResult(bbt::String::make(value ? "true" : "false", type_context_));
+        return bbt::String::make(value->toString(), type_context_);
     }
 
-    void runAny2Str()
+    [[nodiscard]] Result<bbt::Bool> execute(
+        bbt::intrinsics::Not<bbt::Bool>,
+        utility::Shared<bbt::Bool const> const& operand
+    ) const
     {
-        setResult(bbt::String::make(state_.arguments->at(0)->toString(), type_context_));
+        return bbt::Bool::make(!operand->value(), type_context_);
     }
 
-    void runBoolNot()
+    [[nodiscard]] Result<bbt::Unit> execute(
+        bbt::intrinsics::Include,
+        utility::Shared<bbt::String const> const&   path,
+        utility::Shared<bbt::Location const> const& base
+    ) const
     {
-        bool const value = state_.arguments->at(0)->as<bbt::Bool>().value();
-        setResult(bbt::Bool::make(!value, type_context_));
+        std::filesystem::path const file =
+            source_tree_.getFile(base->value().fileIndex()).getDirectory()
+            / path->value();
+
+        include_(file);
+
+        return bbt::Unit::make(type_context_);
     }
 
-    void runInclude()
+    [[nodiscard]] Result<bbt::Value> execute(
+        bbt::intrinsics::CallIntrinsic,
+        utility::Shared<bbt::String const> const&                name,
+        std::span<utility::Shared<bbt::Value const> const> const arguments
+    )
     {
-        std::string const&    file = state_.arguments->at(0)->as<bbt::String>().value();
-        core::Location const& location =
-            state_.arguments->at(1)->as<bbt::Location>().value();
-
-        std::filesystem::path const path =
-            source_tree_.getFile(location.fileIndex()).getDirectory() / file;
-
-        include_(path);
-
-        setResult(bbt::Unit::make(type_context_));
-    }
-
-    void runCallIntrinsic()
-    {
-        std::string const& name = state_.arguments->at(0)->as<bbt::String>().value();
-
-        std::optional<core::Intrinsic> target = core::Intrinsic::fromString(name);
+        std::optional<bbt::intrinsics::Operation> target =
+            bbt::intrinsics::Operation::fromString(name->value());
         if (!target.has_value())
         {
-            reporter_.error(diagnostics::UnknownIntrinsic, state_.location)
-                << "Unknown intrinsic: '" << name << "'";
-            abort();
-            return;
+            reporter().error(diagnostics::UnknownIntrinsic, call_->location)
+                << "Unknown intrinsic: '" << name->value() << "'";
+            return Abort {};
         }
 
-        utility::List<utility::Shared<bbt::Value const>> arguments;
-        for (auto& argument : *state_.arguments | std::views::drop(1))
-            arguments.emplace_back(argument);
+        utility::List<utility::Shared<bbt::Value const>> target_arguments(
+            arguments.begin(),
+            arguments.end()
+        );
 
-        State  outer_state  = std::move(state_);
-        Result inner_result = run(target.value(), arguments, outer_state.location);
-        state_              = std::move(outer_state);
-
-        if (inner_result.isFailed())
-        {
-            abort();
-        }
-        else if (inner_result.isPending())
-        {
-            setPending(inner_result.getPending());
-        }
-        else
-        {
-            // todo: currently we cannot handle the any result type safely, which is why we do not use setResult here
-            state_.return_value_ = inner_result.getResult();
-        }
+        return run(
+            target.value(),
+            target_arguments,
+            call_->argument_locations.subspan(1),
+            call_->location,
+            reporter()
+        );
     }
 
-    void runSizeAdd()
+    [[nodiscard]] Result<bbt::Size> execute(
+        bbt::intrinsics::Add<bbt::Size>,
+        utility::Shared<bbt::Size const> const& left,
+        utility::Shared<bbt::Size const> const& right
+    ) const
     {
-        size_t const lhs = state_.arguments->at(0)->as<bbt::Size>().value();
-        size_t const rhs = state_.arguments->at(1)->as<bbt::Size>().value();
-        setResult(bbt::Size::make(lhs + rhs, type_context_));
+        return bbt::Size::make(left->value() + right->value(), type_context_);
     }
 
-    void runSizeSub()
+    [[nodiscard]] Result<bbt::Size> execute(
+        bbt::intrinsics::Subtract<bbt::Size>,
+        utility::Shared<bbt::Size const> const& left,
+        utility::Shared<bbt::Size const> const& right
+    ) const
     {
-        size_t const lhs = state_.arguments->at(0)->as<bbt::Size>().value();
-        size_t const rhs = state_.arguments->at(1)->as<bbt::Size>().value();
-        setResult(bbt::Size::make(lhs - rhs, type_context_));
+        return bbt::Size::make(left->value() - right->value(), type_context_);
     }
 
-    void runSizeMul()
+    [[nodiscard]] Result<bbt::Size> execute(
+        bbt::intrinsics::Multiply<bbt::Size>,
+        utility::Shared<bbt::Size const> const& left,
+        utility::Shared<bbt::Size const> const& right
+    ) const
     {
-        size_t const lhs = state_.arguments->at(0)->as<bbt::Size>().value();
-        size_t const rhs = state_.arguments->at(1)->as<bbt::Size>().value();
-        setResult(bbt::Size::make(lhs * rhs, type_context_));
+        return bbt::Size::make(left->value() * right->value(), type_context_);
     }
 
-    void runSizeDiv()
+    [[nodiscard]] Result<bbt::Size> execute(
+        bbt::intrinsics::Divide<bbt::Size>,
+        utility::Shared<bbt::Size const> const& left,
+        utility::Shared<bbt::Size const> const& right
+    ) const
     {
-        size_t const lhs = state_.arguments->at(0)->as<bbt::Size>().value();
-        size_t const rhs = state_.arguments->at(1)->as<bbt::Size>().value();
-
-        if (rhs == 0)
+        if (right->value() == 0)
         {
-            reporter_.error(diagnostics::DivisionByZero, state_.location)
+            reporter().error(diagnostics::DivisionByZero, call_->location)
                 << "Division by zero";
-            abort();
-            return;
+            return Abort {};
         }
 
-        setResult(bbt::Size::make(lhs / rhs, type_context_));
+        return bbt::Size::make(left->value() / right->value(), type_context_);
     }
 
-    void runSizeRem()
+    [[nodiscard]] Result<bbt::Size> execute(
+        bbt::intrinsics::Remainder<bbt::Size>,
+        utility::Shared<bbt::Size const> const& left,
+        utility::Shared<bbt::Size const> const& right
+    ) const
     {
-        size_t const lhs = state_.arguments->at(0)->as<bbt::Size>().value();
-        size_t const rhs = state_.arguments->at(1)->as<bbt::Size>().value();
-
-        if (rhs == 0)
+        if (right->value() == 0)
         {
-            reporter_.error(diagnostics::DivisionByZero, state_.location)
+            reporter().error(diagnostics::DivisionByZero, call_->location)
                 << "Division by zero";
-            abort();
-            return;
+            return Abort {};
         }
 
-        setResult(bbt::Size::make(lhs % rhs, type_context_));
+        return bbt::Size::make(left->value() % right->value(), type_context_);
     }
 
-    void runSizeBitNot()
+    [[nodiscard]] Result<bbt::Size> execute(
+        bbt::intrinsics::BitwiseNot<bbt::Size>,
+        utility::Shared<bbt::Size const> const& operand
+    ) const
     {
-        size_t const value = state_.arguments->at(0)->as<bbt::Size>().value();
-        setResult(bbt::Size::make(~value, type_context_));
+        return bbt::Size::make(~operand->value(), type_context_);
     }
 
-    void runSizeLt()
+    [[nodiscard]] Result<bbt::Bool> execute(
+        bbt::intrinsics::LessThan<bbt::Size>,
+        utility::Shared<bbt::Size const> const& left,
+        utility::Shared<bbt::Size const> const& right
+    ) const
     {
-        size_t const lhs = state_.arguments->at(0)->as<bbt::Size>().value();
-        size_t const rhs = state_.arguments->at(1)->as<bbt::Size>().value();
-        setResult(bbt::Bool::make(lhs < rhs, type_context_));
+        return bbt::Bool::make(left->value() < right->value(), type_context_);
     }
 
-    void runSizeLe()
+    [[nodiscard]] Result<bbt::Bool> execute(
+        bbt::intrinsics::LessThanOrEqual<bbt::Size>,
+        utility::Shared<bbt::Size const> const& left,
+        utility::Shared<bbt::Size const> const& right
+    ) const
     {
-        size_t const lhs = state_.arguments->at(0)->as<bbt::Size>().value();
-        size_t const rhs = state_.arguments->at(1)->as<bbt::Size>().value();
-        setResult(bbt::Bool::make(lhs <= rhs, type_context_));
+        return bbt::Bool::make(left->value() <= right->value(), type_context_);
     }
 
-    void runSizeGt()
+    [[nodiscard]] Result<bbt::Bool> execute(
+        bbt::intrinsics::GreaterThan<bbt::Size>,
+        utility::Shared<bbt::Size const> const& left,
+        utility::Shared<bbt::Size const> const& right
+    ) const
     {
-        size_t const lhs = state_.arguments->at(0)->as<bbt::Size>().value();
-        size_t const rhs = state_.arguments->at(1)->as<bbt::Size>().value();
-        setResult(bbt::Bool::make(lhs > rhs, type_context_));
+        return bbt::Bool::make(left->value() > right->value(), type_context_);
     }
 
-    void runSizeGe()
+    [[nodiscard]] Result<bbt::Bool> execute(
+        bbt::intrinsics::GreaterThanOrEqual<bbt::Size>,
+        utility::Shared<bbt::Size const> const& left,
+        utility::Shared<bbt::Size const> const& right
+    ) const
     {
-        size_t const lhs = state_.arguments->at(0)->as<bbt::Size>().value();
-        size_t const rhs = state_.arguments->at(1)->as<bbt::Size>().value();
-        setResult(bbt::Bool::make(lhs >= rhs, type_context_));
+        return bbt::Bool::make(left->value() >= right->value(), type_context_);
     }
 
-    void runSizeEq()
+    template<FloatValue Operand>
+    [[nodiscard]] Result<Operand> execute(
+        bbt::intrinsics::Add<Operand>,
+        utility::Shared<Operand const> const& left,
+        utility::Shared<Operand const> const& right
+    ) const
     {
-        size_t const lhs = state_.arguments->at(0)->as<bbt::Size>().value();
-        size_t const rhs = state_.arguments->at(1)->as<bbt::Size>().value();
-        setResult(bbt::Bool::make(lhs == rhs, type_context_));
+        llvm::APFloat result = left->value();
+        result.add(right->value(), llvm::APFloat::rmNearestTiesToEven);
+        return Operand::make(std::move(result), type_context_);
     }
 
-    void runSizeNe()
+    template<FloatValue Operand>
+    [[nodiscard]] Result<Operand> execute(
+        bbt::intrinsics::Subtract<Operand>,
+        utility::Shared<Operand const> const& left,
+        utility::Shared<Operand const> const& right
+    ) const
     {
-        size_t const lhs = state_.arguments->at(0)->as<bbt::Size>().value();
-        size_t const rhs = state_.arguments->at(1)->as<bbt::Size>().value();
-        setResult(bbt::Bool::make(lhs != rhs, type_context_));
+        llvm::APFloat result = left->value();
+        result.subtract(right->value(), llvm::APFloat::rmNearestTiesToEven);
+        return Operand::make(std::move(result), type_context_);
     }
 
-    void runFloatAdd(core::Precision const)
+    template<FloatValue Operand>
+    [[nodiscard]] Result<Operand> execute(
+        bbt::intrinsics::Multiply<Operand>,
+        utility::Shared<Operand const> const& left,
+        utility::Shared<Operand const> const& right
+    ) const
     {
-        llvm::APFloat lhs = state_.arguments->at(0)->as<bbt::Float>().value();
-        llvm::APFloat rhs = state_.arguments->at(1)->as<bbt::Float>().value();
-        lhs.add(rhs, llvm::APFloat::rmNearestTiesToEven);
-        setResult(bbt::Float::make(std::move(lhs), type_context_));
+        llvm::APFloat result = left->value();
+        result.multiply(right->value(), llvm::APFloat::rmNearestTiesToEven);
+        return Operand::make(std::move(result), type_context_);
     }
 
-    void runFloatSub(core::Precision const)
+    template<FloatValue Operand>
+    [[nodiscard]] Result<Operand> execute(
+        bbt::intrinsics::Divide<Operand>,
+        utility::Shared<Operand const> const& left,
+        utility::Shared<Operand const> const& right
+    ) const
     {
-        llvm::APFloat lhs = state_.arguments->at(0)->as<bbt::Float>().value();
-        llvm::APFloat rhs = state_.arguments->at(1)->as<bbt::Float>().value();
-        lhs.subtract(rhs, llvm::APFloat::rmNearestTiesToEven);
-        setResult(bbt::Float::make(std::move(lhs), type_context_));
+        llvm::APFloat result = left->value();
+        result.divide(right->value(), llvm::APFloat::rmNearestTiesToEven);
+        return Operand::make(std::move(result), type_context_);
     }
 
-    void runFloatMul(core::Precision const)
+    template<FloatValue Operand>
+    [[nodiscard]] Result<Operand> execute(
+        bbt::intrinsics::Remainder<Operand>,
+        utility::Shared<Operand const> const& left,
+        utility::Shared<Operand const> const& right
+    ) const
     {
-        llvm::APFloat lhs = state_.arguments->at(0)->as<bbt::Float>().value();
-        llvm::APFloat rhs = state_.arguments->at(1)->as<bbt::Float>().value();
-        lhs.multiply(rhs, llvm::APFloat::rmNearestTiesToEven);
-        setResult(bbt::Float::make(std::move(lhs), type_context_));
+        llvm::APFloat result = left->value();
+        result.remainder(right->value());
+        return Operand::make(std::move(result), type_context_);
     }
 
-    void runFloatDiv(core::Precision const)
+    template<FloatValue Operand>
+    [[nodiscard]] Result<Operand> execute(
+        bbt::intrinsics::Negate<Operand>,
+        utility::Shared<Operand const> const& operand
+    ) const
     {
-        llvm::APFloat lhs = state_.arguments->at(0)->as<bbt::Float>().value();
-        llvm::APFloat rhs = state_.arguments->at(1)->as<bbt::Float>().value();
-        lhs.divide(rhs, llvm::APFloat::rmNearestTiesToEven);
-        setResult(bbt::Float::make(std::move(lhs), type_context_));
+        llvm::APFloat result = operand->value();
+        result.changeSign();
+        return Operand::make(std::move(result), type_context_);
     }
 
-    void runFloatRem(core::Precision const)
+    template<FloatValue Operand>
+    [[nodiscard]] Result<bbt::Bool> execute(
+        bbt::intrinsics::LessThan<Operand>,
+        utility::Shared<Operand const> const& left,
+        utility::Shared<Operand const> const& right
+    ) const
     {
-        llvm::APFloat lhs = state_.arguments->at(0)->as<bbt::Float>().value();
-        llvm::APFloat rhs = state_.arguments->at(1)->as<bbt::Float>().value();
-        lhs.remainder(rhs);
-        setResult(bbt::Float::make(std::move(lhs), type_context_));
+        llvm::APFloat::cmpResult const comparison = left->value().compare(right->value());
+        return bbt::Bool::make(comparison == llvm::APFloat::cmpLessThan, type_context_);
     }
 
-    void runFloatNeg(core::Precision const)
+    template<FloatValue Operand>
+    [[nodiscard]] Result<bbt::Bool> execute(
+        bbt::intrinsics::LessThanOrEqual<Operand>,
+        utility::Shared<Operand const> const& left,
+        utility::Shared<Operand const> const& right
+    ) const
     {
-        llvm::APFloat value = state_.arguments->at(0)->as<bbt::Float>().value();
-        value.changeSign();
-        setResult(bbt::Float::make(std::move(value), type_context_));
-    }
-
-    void runFloatLt(core::Precision const)
-    {
-        llvm::APFloat const lhs = state_.arguments->at(0)->as<bbt::Float>().value();
-        llvm::APFloat const rhs = state_.arguments->at(1)->as<bbt::Float>().value();
-        setResult(
-            bbt::Bool::make(lhs.compare(rhs) == llvm::APFloat::cmpLessThan, type_context_)
+        llvm::APFloat::cmpResult const comparison = left->value().compare(right->value());
+        return bbt::Bool::make(
+            comparison == llvm::APFloat::cmpLessThan
+                || comparison == llvm::APFloat::cmpEqual,
+            type_context_
         );
     }
 
-    void runFloatLe(core::Precision const)
+    template<FloatValue Operand>
+    [[nodiscard]] Result<bbt::Bool> execute(
+        bbt::intrinsics::GreaterThan<Operand>,
+        utility::Shared<Operand const> const& left,
+        utility::Shared<Operand const> const& right
+    ) const
     {
-        llvm::APFloat const lhs = state_.arguments->at(0)->as<bbt::Float>().value();
-        llvm::APFloat const rhs = state_.arguments->at(1)->as<bbt::Float>().value();
-        llvm::APFloat::cmpResult const comparison = lhs.compare(rhs);
-        setResult(
-            bbt::Bool::make(
-                comparison == llvm::APFloat::cmpLessThan
-                    || comparison == llvm::APFloat::cmpEqual,
-                type_context_
-            )
+        llvm::APFloat::cmpResult const comparison = left->value().compare(right->value());
+        return bbt::Bool::make(
+            comparison == llvm::APFloat::cmpGreaterThan,
+            type_context_
         );
     }
 
-    void runFloatGt(core::Precision const)
+    template<FloatValue Operand>
+    [[nodiscard]] Result<bbt::Bool> execute(
+        bbt::intrinsics::GreaterThanOrEqual<Operand>,
+        utility::Shared<Operand const> const& left,
+        utility::Shared<Operand const> const& right
+    ) const
     {
-        llvm::APFloat const lhs = state_.arguments->at(0)->as<bbt::Float>().value();
-        llvm::APFloat const rhs = state_.arguments->at(1)->as<bbt::Float>().value();
-        llvm::APFloat::cmpResult const comparison = lhs.compare(rhs);
-        setResult(
-            bbt::Bool::make(comparison == llvm::APFloat::cmpGreaterThan, type_context_)
+        llvm::APFloat::cmpResult const comparison = left->value().compare(right->value());
+        return bbt::Bool::make(
+            comparison == llvm::APFloat::cmpGreaterThan
+                || comparison == llvm::APFloat::cmpEqual,
+            type_context_
         );
     }
 
-    void runFloatGe(core::Precision const)
+    template<FloatValue Operand>
+    [[nodiscard]] Result<bbt::Bool> execute(
+        bbt::intrinsics::Equal<Operand>,
+        utility::Shared<Operand const> const& left,
+        utility::Shared<Operand const> const& right
+    ) const
     {
-        llvm::APFloat const lhs = state_.arguments->at(0)->as<bbt::Float>().value();
-        llvm::APFloat const rhs = state_.arguments->at(1)->as<bbt::Float>().value();
-        llvm::APFloat::cmpResult const comparison = lhs.compare(rhs);
-        setResult(
-            bbt::Bool::make(
-                comparison == llvm::APFloat::cmpGreaterThan
-                    || comparison == llvm::APFloat::cmpEqual,
-                type_context_
-            )
-        );
+        llvm::APFloat::cmpResult const comparison = left->value().compare(right->value());
+        return bbt::Bool::make(comparison == llvm::APFloat::cmpEqual, type_context_);
     }
 
-    void runFloatEq(core::Precision const)
+    template<FloatValue Operand>
+    [[nodiscard]] Result<bbt::Bool> execute(
+        bbt::intrinsics::NotEqual<Operand>,
+        utility::Shared<Operand const> const& left,
+        utility::Shared<Operand const> const& right
+    ) const
     {
-        llvm::APFloat const lhs = state_.arguments->at(0)->as<bbt::Float>().value();
-        llvm::APFloat const rhs = state_.arguments->at(1)->as<bbt::Float>().value();
-        llvm::APFloat::cmpResult const comparison = lhs.compare(rhs);
-        setResult(bbt::Bool::make(comparison == llvm::APFloat::cmpEqual, type_context_));
+        llvm::APFloat::cmpResult const comparison = left->value().compare(right->value());
+        return bbt::Bool::make(comparison != llvm::APFloat::cmpEqual, type_context_);
     }
 
-    void runFloatNe(core::Precision const)
+    template<typename Operand>
+    [[nodiscard]] Result<bbt::Bool> execute(
+        bbt::intrinsics::Equal<Operand>,
+        utility::Shared<Operand const> const& left,
+        utility::Shared<Operand const> const& right
+    ) const
     {
-        llvm::APFloat const lhs = state_.arguments->at(0)->as<bbt::Float>().value();
-        llvm::APFloat const rhs = state_.arguments->at(1)->as<bbt::Float>().value();
-        llvm::APFloat::cmpResult const comparison = lhs.compare(rhs);
-        setResult(bbt::Bool::make(comparison != llvm::APFloat::cmpEqual, type_context_));
+        return bbt::Bool::make(left->equals(*right), type_context_);
     }
 
-    void runValueEquality(bool const negated)
+    template<typename Operand>
+    [[nodiscard]] Result<bbt::Bool> execute(
+        bbt::intrinsics::NotEqual<Operand>,
+        utility::Shared<Operand const> const& left,
+        utility::Shared<Operand const> const& right
+    ) const
     {
-        utility::Shared<bbt::Value const> lhs        = state_.arguments->at(0);
-        utility::Shared<bbt::Value const> rhs        = state_.arguments->at(1);
-        bool const                        comparison = lhs->equals(*rhs);
-        setResult(bbt::Bool::make(negated ? !comparison : comparison, type_context_));
+        return bbt::Bool::make(!left->equals(*right), type_context_);
     }
 
-    void setResult(utility::Shared<bbt::Value const> value)
+    [[nodiscard]] core::Reporter& reporter() const
     {
-        assert(*value->type() == **state_.expected_return_type);
-
-        assert(!state_.return_value_.hasValue());
-        assert(!state_.pending_resolution.hasValue());
-        assert(!state_.aborted);
-
-        state_.return_value_ = std::move(value);
-    }
-
-    void setPending(PendingResolution pending)
-    {
-        assert(!state_.return_value_.hasValue());
-        assert(!state_.pending_resolution.hasValue());
-        assert(!state_.aborted);
-
-        state_.pending_resolution = std::move(pending);
-    }
-
-    void abort()
-    {
-        assert(!state_.return_value_.hasValue());
-        assert(!state_.pending_resolution.hasValue());
-        assert(!state_.aborted);
-
-        state_.aborted = true;
+        return call_->reporter;
     }
 
     sources::SourceTree& source_tree_;
-    core::Reporter&      reporter_;
     bbt::TypeContext&    type_context_;
 
     std::function<void(std::filesystem::path const&)> include_;
+    std::function<bool(
+        bbt::Signature const&,
+        std::span<std::reference_wrapper<bbt::Type const> const>,
+        std::span<core::Location const>,
+        core::Location const&
+    )>
+        expect_signature_;
 
-    State state_;
+    utility::Optional<Call> call_ = std::nullopt;
 };
 
 ance::cet::execution::Intrinsics::Intrinsics(
     sources::SourceTree&                              source_tree,
-    core::Reporter&                                   reporter,
     bbt::TypeContext&                                 type_context,
-    std::function<void(std::filesystem::path const&)> include
+    std::function<void(std::filesystem::path const&)> include,
+    std::function<bool(
+        bbt::Signature const&,
+        std::span<std::reference_wrapper<bbt::Type const> const>,
+        std::span<core::Location const>,
+        core::Location const&
+    )>                                                expect_signature
 )
     : implementation_(
           utility::makeOwned<Implementation>(
               source_tree,
-              reporter,
               type_context,
-              std::move(include)
+              std::move(include),
+              std::move(expect_signature)
           )
       )
 {}
 
 ance::cet::execution::Intrinsics::~Intrinsics() = default;
 
-bool ance::cet::execution::Intrinsics::Result::isPending() const
-{
-    return pending_resolution.hasValue();
-}
-
-bool ance::cet::execution::Intrinsics::Result::isFailed() const
-{
-    return !return_value_.hasValue() && !pending_resolution.hasValue();
-}
-
-ance::cet::execution::PendingResolution const& ance::cet::execution::Intrinsics::Result::
-    getPending() const
-{
-    assert(isPending());
-    return pending_resolution.value();
-}
-
-ance::utility::Shared<ance::bbt::Value const> ance::cet::execution::Intrinsics::Result::
-    getResult()
-{
-    assert(!isPending() && return_value_.hasValue());
-    return return_value_.value();
-}
-
-ance::cet::execution::Intrinsics::Result ance::cet::execution::Intrinsics::run(
-    core::Intrinsic const&                            intrinsic,
+ance::cet::execution::Result<ance::bbt::Value> ance::cet::execution::Intrinsics::run(
+    bbt::intrinsics::Operation const                  intrinsic,
     utility::List<utility::Shared<bbt::Value const>>& arguments,
-    core::Location const&                             location
+    std::span<core::Location const> const             argument_locations,
+    core::Location const&                             location,
+    core::Reporter&                                   reporter
 )
 {
-    return implementation_->run(intrinsic, arguments, location);
+    return implementation_
+        ->run(intrinsic, arguments, argument_locations, location, reporter);
 }

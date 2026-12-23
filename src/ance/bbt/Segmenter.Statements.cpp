@@ -5,6 +5,8 @@
 #include "ance/bbt/Diagnostics.h"
 #include "ance/bbt/Value.h"
 
+#include "ance/bbt/intrinsics/Intrinsics.h"
+
 namespace ance::bbt::segmentation
 {
     Result RET::doVisit(rst::ErrorStatement const& error_statement)
@@ -284,7 +286,7 @@ namespace ance::bbt::segmentation
             args.emplace_back(is_variable_tmp);
             args.emplace_back(type_tmp);
             builder.addStatement<Intrinsic>(
-                core::Intrinsic::DECLARE,
+                intrinsics::Declare::make(),
                 std::move(args),
                 declared_tmp,
                 bind.location
@@ -322,7 +324,7 @@ namespace ance::bbt::segmentation
             args.emplace_back(scope_tmp);
             args.emplace_back(identifier_tmp);
             builder.addStatement<Intrinsic>(
-                core::Intrinsic::ERASE,
+                intrinsics::Erase::make(),
                 std::move(args),
                 discard_tmp,
                 erase.location
